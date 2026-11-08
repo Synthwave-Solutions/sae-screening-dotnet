@@ -1,0 +1,214 @@
+# Layer catalogue for the Spatial Analysis agent. One entry per layer (Decision 01 to 04, session 3).
+# The agent APPLIES this file, it never chooses a buffer or a rule itself (ADR-10).
+# Fields per layer:
+#   file          layer file in the SharePoint screening layers folder
+#   source, source_date
+#   attribute     the attribute field that matters (e.g. CBA category, threat status)
+#   buffer_m      buffer distance in metres; null = not configured, the agent asks Gabby
+#   hit_rule      note | flag   (flag goes to Gabby as a human call)
+#   meaning       what a hit means, in the team's words
+#   legislation   the act or regulation the hit points to
+#   rooftop       applies | not_applicable
+version: draft-2026-11-10
+owner: Gabriella Duncan
+status: 'draft: layer names as named by Gabby in sessions (April, May, 3 Nov); every
+  other value to fill'
+crs: '[confirm: one metric CRS for all layers, buffers are in metres]'
+layers_root: '[confirm: SharePoint path of the screening layers Gabby moved]'
+layers:
+- id: cba
+  name: Critical biodiversity areas
+  theme: biodiversity
+  question: Inside a CBA, and which category?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: protected_areas
+  name: Protected areas
+  theme: biodiversity
+  question: Within X km of a protected area?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: vegetation_type
+  name: Vegetation type
+  theme: biodiversity
+  question: Threat status, endangered to least concern?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: biome
+  name: Biome
+  theme: biodiversity
+  question: Which biome is the site in?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: aquatic_areas
+  name: Aquatic areas of concern
+  theme: water
+  question: Inside one?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: drainage_dams
+  name: Drainage area and dams
+  theme: water
+  question: Which catchment, which dams nearby?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: wetlands
+  name: Wetlands
+  theme: water
+  question: How close to the nearest wetland?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: strategic_water
+  name: Strategic water areas
+  theme: water
+  question: Inside one?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: ramsar
+  name: Ramsar sites
+  theme: water
+  question: 'Within the buffer? [confirm name: our reading of the recording]'
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: redz_grid
+  name: REDZ and grid corridors
+  theme: planning_risk
+  question: Inside a renewable energy zone or grid corridor?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: fire_risk
+  name: Fire risk
+  theme: planning_risk
+  question: Are fire protection measures needed?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: cumulative
+  name: Cumulative projects
+  theme: planning_risk
+  question: Other projects close by?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: mining_industry
+  name: Mining and industry
+  theme: planning_risk
+  question: Activity nearby?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby
+- id: emf
+  name: EMF
+  theme: planning_risk
+  question: Any EMF concern?
+  file: null
+  source: null
+  source_date: null
+  attribute: null
+  buffer_m: null
+  hit_rule: null
+  meaning: null
+  legislation: null
+  rooftop: null
+  named_by: Gabby

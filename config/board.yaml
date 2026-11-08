@@ -1,0 +1,41 @@
+# The new screening board, created by scripts/setup_monday_board.py (ADR-19: we build, the team refines).
+# Lanes are the labels of the Stage status column; the Kanban view groups by it. [confirm with Gabby]
+board_name: Environmental Screenings
+board_kind: private
+stage_column:
+  id: stage
+  title: Stage
+  lanes:
+    - New request
+    - Missing information
+    - Plan for approval
+    - Compliance
+    - Escalated to XCO
+    - Screening
+    - Report and fact-check
+    - Done
+    - Finished (not compliant)
+# Request fields, from Appendix B of the technical plan. id = the column id the agent reads.
+columns:
+  - {id: site_id, title: Site ID, type: text}
+  - {id: site_name, title: Site name, type: text}
+  - {id: screening_type, title: Type of screening, type: dropdown, labels: [rooftop, ground_mount]}
+  - {id: env_rep, title: Environmental rep, type: people}
+  - {id: sales_rep, title: Sales rep, type: people}
+  - {id: engineering_rep, title: Engineering rep, type: people}
+  - {id: requested_by, title: Requested by, type: people}
+  - {id: company_name, title: Company name, type: text}
+  - {id: company_registration, title: Company registration, type: text}
+  - {id: parent_company, title: Parent company, type: text}
+  - {id: footprint, title: Size and footprint, type: text}
+  - {id: property, title: Property, type: long_text}
+  - {id: infrastructure, title: Infrastructure components, type: long_text}
+  - {id: contract_type, title: Type of contract, type: text}
+  - {id: building_age, title: Ages of buildings, type: text}
+  - {id: servitudes, title: Servitudes, type: long_text}
+  - {id: infra_heights, title: Heights of infrastructure, type: text}
+  - {id: existing_docs, title: Existing documentation, type: long_text}
+  - {id: spatial_data, title: Spatial data (KML or shapefile), type: file}
+  - {id: project_links, title: Project links, type: link}
+  - {id: due_date, title: Due date, type: date}
+  - {id: screening_folder, title: Screening folder, type: link}

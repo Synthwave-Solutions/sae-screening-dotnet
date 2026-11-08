@@ -1,0 +1,54 @@
+# Azure DevOps: test, build one image to ACR, deploy both container apps.
+# Needs: service connection 'sae-azure' (workload identity federation) and variables below. [confirm with Geoff]
+trigger:
+  branches: { include: [main] }
+
+variables:
+  resourceGroup: 'rg-sae-screening-dev'
+  registry: 'saescrdevacr.azurecr.io'
+  imageName: 'sae-screening'
+  tag: '$(Build.BuildId)'
+
+stages:
+  - stage: test
+    jobs:
+      - job: pytest
+        pool: { vmImage: ubuntu-latest }
+        steps:
+          - script: curl -LsSf https://astral.sh/uv/install.sh | sh && echo "##vso[task.prependpath]$HOME/.local/bin"
+            displayName: Install uv
+          - script: uv sync --all-groups && uv run ruff check . && uv run pytest -q
+            displayName: Lint and test
+
+  - stage: build
+    dependsOn: test
+    jobs:
+      - job: image
+        pool: { vmImage: ubuntu-latest }
+        steps:
+          - task: AzureCLI@2
+            displayName: Build and push to ACR
+            inputs:
+              azureSubscription: sae-azure
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: az acr build -r $(registry) -t $(imageName):$(tag) -t $(imageName):latest .
+
+  - stage: deploy
+    dependsOn: build
+    jobs:
+      - job: containerapps
+        pool: { vmImage: ubuntu-latest }
+        steps:
+          - task: AzureCLI@2
+            displayName: Roll both apps to the new image
+            inputs:
+              azureSubscription: sae-azure
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                for app in saescr-dev-connectors saescr-dev-coordinator; do
+                  az containerapp update -g $(resourceGroup) -n $app --image $(registry)/$(imageName):$(tag)
+                done
+                fqdn=$(az containerapp show -g $(resourceGroup) -n saescr-dev-coordinator --query properties.configuration.ingress.fqdn -o tsv)
+                curl -fsS https://$fqdn/health

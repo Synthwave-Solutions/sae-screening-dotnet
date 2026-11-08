@@ -1,0 +1,30 @@
+# Compliance & KYC rules. DRAFT for working session 3 (10 November 2026).
+# Every value marked [confirm] is decided in the session; the agent reads this file, it does not improvise.
+version: draft-2026-11-10
+owner: "[confirm: one named owner keeps the lists current]"
+
+# Decision 03: who the checks apply to. Proposal: client and parent. Ultimate owner still open.
+apply_to: [client, parent]
+
+# Decision 01: the KYC flags. A hit without a confirming identifier is a note, not a flag (proposal).
+kyc:
+  provider: searchworks          # Decision 06: report in the folder now, API when available
+  flag_categories: [sanctions, embargoes, environmental, social, legal]
+  require_identifier_match: true # registration number must match, otherwise the hit is a note
+
+# Decision 02: the exclusion lists. Version recorded on every check.
+exclusion_lists:
+  - name: SAE exclusion list
+    version: "[confirm]"
+    categories:
+      # The one example the team gave in session 2. The full list comes from the team.
+      - category: Alcoholic beverages
+        sub_categories: [brewery, distillery, winery, alcoholic beverages]
+  # Funder lists are added as funders join, same shape.
+
+# Decision 04 and 05: any flag is a hard stop, escalated to XCO through Rethabile; sales only after XCO decides.
+hard_stop_on: [exclusion, kyc]
+escalation:
+  to: XCO
+  via: "Rethabile Mbokodi"
+  one_page: [finding, source, list_item, recommendation]
