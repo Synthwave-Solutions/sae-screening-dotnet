@@ -5,12 +5,12 @@ from the `delegate` node; until a specialist is designed it returns a stub so th
 
 | Specialist | Status | Session | Notes |
 |---|---|---|---|
-| compliance | rules drafted, deterministic agent + tests | 3 (10 Nov) | Runs first, hard stop on a flag (ADR-03, ADR-04) |
-| spatial | catalogue drafted (14 layers named by Gabby), reference runner + tests | 3 (10 Nov) | Catalogue is the system instruction (ADR-10) |
-| dffe_interpreter | stub | 4 (17 Nov) | Ground mount only; notes differences with the spatial buffers |
-| intake_triage | stub (Coordinator does the completeness check) | later | Point instead of polygon goes back to the rep |
-| factcheck | stub | 5 | Every finding sourced |
-| report | stub | 5 | Report in the team template, consolidation section, outcome summary |
+| compliance | rules drafted, deterministic agent, tests | 3 (10 Nov) | Runs first, hard stop on a flag (ADR-03, ADR-04) |
+| spatial | catalogue drafted (14 layers named by Gabby), reference runner and PyQGIS runner, tests | 3 (10 Nov) | Catalogue is the system instruction (ADR-10) |
+| intake_triage | requirements per type drafted, KML parsing and polygon checks, tests | later | A point goes back to the rep |
+| dffe_interpreter | PDF parser draft, GIS versus DFFE differences, tests | 4 (17 Nov) | Ground mount only |
+| factcheck | source check on every finding, tests | 5 | Blocks unsourced findings |
+| report | Word report with consolidation section and proposed outcome, tests | 5 | Align to the locked template |
 
 Instructions are drafted from the in-tenant brain dump run (ADR-21) and approved by the owner before going live:
 Gabby for the screening method, Rethabile for compliance and exclusions.

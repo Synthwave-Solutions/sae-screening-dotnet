@@ -57,3 +57,43 @@ def read_file(folder_path: str, filename: str) -> bytes:
     r = httpx.get(url, headers=_headers(), timeout=60, follow_redirects=True)
     r.raise_for_status()
     return r.content
+
+
+def list_files(folder_path: str) -> list[str]:
+    url = f"{_drive_root()}:/{quote(folder_path)}:/children"
+    r = httpx.get(url, headers=_headers(), timeout=30)
+    if r.status_code == 404:
+        return []
+    r.raise_for_status()
+    return [i["name"] for i in r.json()["value"] if "file" in i]
+
+
+def download_folder(folder_path: str, dest, recursive: bool = True) -> int:
+    """Mirror a SharePoint folder (the screening layers) into a local cache. Returns files written."""
+    from pathlib import Path
+
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    url = f"{_drive_root()}:/{quote(folder_path)}:/children"
+    count = 0
+    while url:
+        r = httpx.get(url, headers=_headers(), timeout=60)
+        r.raise_for_status()
+        body = r.json()
+        for item in body["value"]:
+            target = dest / item["name"]
+            if "folder" in item and recursive:
+                count += download_folder(f"{folder_path}/{item['name']}", target)
+            elif "file" in item:
+                stamp = item.get("lastModifiedDateTime", "")
+                marker = target.with_name(target.name + ".stamp")
+                if target.exists() and marker.exists() and marker.read_text() == stamp:
+                    continue  # unchanged since the last mirror
+                with httpx.stream("GET", item["@microsoft.graph.downloadUrl"], timeout=300) as dl:
+                    dl.raise_for_status()
+                    with open(target, "wb") as fh:
+                        fh.writelines(dl.iter_bytes())
+                marker.write_text(stamp)
+                count += 1
+        url = body.get("@odata.nextLink")
+    return count

@@ -1,0 +1,16 @@
+# Connectors image with QGIS for the PyQGIS runner. Same code as the main image.
+FROM qgis/qgis:3.40
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY pyproject.toml uv.lock* ./
+# QGIS ships its own Python with the qgis bindings: install our deps into that interpreter.
+RUN python3 -m pip install --break-system-packages --no-cache-dir \
+      fastapi "uvicorn[standard]" httpx pydantic pydantic-settings python-docx pyyaml \
+      azure-identity azure-keyvault-secrets shapely pyproj pypdf langgraph anthropic
+COPY coordinator ./coordinator
+COPY connectors ./connectors
+COPY specialists ./specialists
+COPY config ./config
+ENV QT_QPA_PLATFORM=offscreen PORT=8000
+EXPOSE 8000
+CMD ["sh", "-c", "python3 -m uvicorn connectors.app:app --host 0.0.0.0 --port ${PORT}"]

@@ -1,14 +1,18 @@
 """Connectors service: the Coordinator's hands. One FastAPI app, internal ingress only."""
 import os
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from connectors import monday, sharepoint
+from specialists.spatial.runner import load_catalogue
 
 app = FastAPI(title="SAE Screening Connectors")
 BOARD_ID = os.getenv("MONDAY_BOARD_ID", "")
+LAYERS_PATH = os.getenv("SHAREPOINT_LAYERS_PATH", "")  # where Gabby moved the screening layers
+LAYERS_CACHE = Path(os.getenv("LAYERS_CACHE", "/tmp/sae-layers"))
 
 
 class CommentIn(BaseModel):
@@ -72,3 +76,38 @@ async def upload(folder_path: str, filename: str, request: Request) -> dict:
 @app.get("/sharepoint/files")
 def download(folder_path: str, filename: str) -> Response:
     return Response(sharepoint.read_file(folder_path, filename), media_type="application/octet-stream")
+
+
+class SpatialIn(BaseModel):
+    site_geojson: dict
+    screening_type: str
+
+
+@app.get("/monday/items/{item_id}/files/{column}")
+def item_file(item_id: str, column: str) -> Response:
+    got = monday.get_item_file(item_id, column)
+    if got is None:
+        raise HTTPException(404, "no file")
+    name, content = got
+    return Response(content, media_type="application/octet-stream", headers={"x-filename": name})
+
+
+@app.get("/sharepoint/folders")
+def folder_files(folder_path: str) -> dict:
+    return {"files": sharepoint.list_files(folder_path)}
+
+
+@app.post("/spatial/run")
+def spatial_run(body: SpatialIn) -> dict:
+    """Mirror the layers, then run the standard model through PyQGIS."""
+    catalogue = load_catalogue()
+    if not LAYERS_PATH or not any(e.get("buffer_m") is not None for e in catalogue["layers"]):
+        from specialists.spatial.agent import run_on_geojson
+
+        return run_on_geojson(body.site_geojson, body.screening_type, None, catalogue)
+    from specialists.spatial.qgis_runner import run_model_qgis
+
+    sharepoint.download_folder(LAYERS_PATH, LAYERS_CACHE)
+    findings = run_model_qgis(body.site_geojson, body.screening_type, catalogue, LAYERS_CACHE)
+    return {"status": "done", "catalogue_version": catalogue["version"], "findings": findings,
+            "source": f"Spatial model over {LAYERS_PATH}", "for_gabby": [f for f in findings if f["needs_human"]]}

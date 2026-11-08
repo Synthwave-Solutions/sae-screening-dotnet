@@ -32,7 +32,9 @@ stages:
               azureSubscription: sae-azure
               scriptType: bash
               scriptLocation: inlineScript
-              inlineScript: az acr build -r $(registry) -t $(imageName):$(tag) -t $(imageName):latest .
+              inlineScript: |
+                az acr build -r $(registry) -t $(imageName):$(tag) -t $(imageName):latest .
+                az acr build -r $(registry) -f Dockerfile.connectors -t $(imageName)-connectors:$(tag) -t $(imageName)-connectors:latest .
 
   - stage: deploy
     dependsOn: build
@@ -47,8 +49,7 @@ stages:
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
-                for app in saescr-dev-connectors saescr-dev-coordinator; do
-                  az containerapp update -g $(resourceGroup) -n $app --image $(registry)/$(imageName):$(tag)
-                done
+                az containerapp update -g $(resourceGroup) -n saescr-dev-connectors --image $(registry)/$(imageName)-connectors:$(tag)
+                az containerapp update -g $(resourceGroup) -n saescr-dev-coordinator --image $(registry)/$(imageName):$(tag)
                 fqdn=$(az containerapp show -g $(resourceGroup) -n saescr-dev-coordinator --query properties.configuration.ingress.fqdn -o tsv)
                 curl -fsS https://$fqdn/health

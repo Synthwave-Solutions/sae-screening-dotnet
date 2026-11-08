@@ -1,0 +1,9 @@
+# Which spatial catalogue layers speak to which DFFE screening theme. Used to note differences:
+# "DFFE doesn't account for buffers ... flagged as a higher risk in our GIS screening, but not
+# necessarily in the DFFE ... would need to be noted" (Gabby, May). DRAFT [confirm in session 4]
+version: draft-2026-11-10
+themes:
+  Aquatic Biodiversity Theme: [wetlands, aquatic_areas, strategic_water, ramsar, drainage_dams]
+  Terrestrial Biodiversity Theme: [cba, protected_areas, vegetation_type]
+  Plant Species Theme: [vegetation_type]
+  Animal Species Theme: [cba, protected_areas]

@@ -4,9 +4,11 @@ from coordinator.graph.deps import Deps
 
 
 def deliver(state: dict, deps: Deps) -> dict:
+    summary = state["specialist_results"]["report"]["summary"]
+    points = "".join(f"\n- {r}" for r in state.get("outcome_reasons", []))
     deps.connectors.comment(
         state["screening_id"],
-        f"Screening complete. Report: {state['report_url']}. Outcome summary to follow from the Report Composer.",
+        f"Screening draft ready: {state['report_url']}\n{summary}{points}\nThe decision is yours.",
         mention_user_ids=[state["env_rep"]],
     )
     deps.connectors.move_to_lane(state["screening_id"], lanes.DONE)

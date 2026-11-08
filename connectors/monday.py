@@ -29,6 +29,20 @@ def gql(query: str, variables: dict | None = None) -> dict:
     return data["data"]
 
 
+def _field(cv: dict):
+    """People columns become the first user id (for mentions); everything else its display text."""
+    if cv.get("value"):
+        try:
+            value = json.loads(cv["value"])
+        except (TypeError, ValueError):
+            value = None
+        if isinstance(value, dict) and value.get("personsAndTeams"):
+            return str(value["personsAndTeams"][0]["id"])
+        if isinstance(value, dict) and value.get("files"):
+            return value["files"][0].get("name")
+    return cv["text"]
+
+
 def get_item(item_id: str) -> dict:
     data = gql(
         "query ($id: [ID!]) { items(ids: $id) { id name board { id } "
@@ -36,8 +50,25 @@ def get_item(item_id: str) -> dict:
         {"id": [item_id]},
     )
     item = data["items"][0]
-    fields = {cv["id"]: cv["text"] for cv in item["column_values"]}
+    fields = {cv["id"]: _field(cv) for cv in item["column_values"]}
     return {"id": item["id"], "name": item["name"], "board_id": item["board"]["id"], "fields": fields}
+
+
+def get_item_file(item_id: str, column: str) -> tuple[str, bytes] | None:
+    """Download the first file in a file column (the KML or shapefile of the request)."""
+    data = gql(
+        "query ($id: [ID!], $col: [String!]) { items(ids: $id) { column_values(ids: $col) { value } } }",
+        {"id": [item_id], "col": [column]},
+    )
+    raw = data["items"][0]["column_values"][0]["value"]
+    files = json.loads(raw).get("files", []) if raw else []
+    if not files:
+        return None
+    asset = gql("query ($ids: [ID!]!) { assets(ids: $ids) { name public_url } }",
+                {"ids": [str(files[0]["assetId"])]})["assets"][0]
+    r = httpx.get(asset["public_url"], timeout=60, follow_redirects=True)
+    r.raise_for_status()
+    return asset["name"], r.content
 
 
 def comment(item_id: str, body: str, mention_user_ids: list[str] | None = None) -> str:

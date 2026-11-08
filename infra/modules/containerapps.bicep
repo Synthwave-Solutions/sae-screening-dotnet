@@ -39,9 +39,9 @@ resource connectors 'Microsoft.App/containerApps@2024-03-01' = {
     template: {
       containers: [ {
         name: 'connectors'
-        image: '${registry}/sae-screening:${imageTag}'
+        image: '${registry}/sae-screening-connectors:${imageTag}'
         env: concat(common, [ { name: 'SERVICE', value: 'connectors' } ])
-        resources: { cpu: json('0.5'), memory: '1Gi' }
+        resources: { cpu: json('1.0'), memory: '2Gi' }
       } ]
       scale: { minReplicas: 0, maxReplicas: 2 }
     }

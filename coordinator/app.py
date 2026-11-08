@@ -13,7 +13,9 @@ from coordinator.graph.deps import Deps
 log = logging.getLogger("coordinator")
 settings = get_settings()
 connectors = HttpConnectors(settings.connectors_url) if settings.connectors_mode == "http" else FakeConnectors()
-graph = build_graph(Deps(connectors=connectors, settings=settings))
+from coordinator.audit import make_sink
+
+graph = build_graph(Deps(connectors=connectors, settings=settings, audit=make_sink(settings.checkpoint_postgres_url)))
 app = FastAPI(title="SAE Screening Coordinator")
 
 

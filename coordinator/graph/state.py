@@ -19,6 +19,9 @@ class ScreeningState(TypedDict, total=False):
 
     # intake
     missing: list[str]
+    site_geojson: dict  # WGS84 site polygon from the request file
+    site_area_ha: float
+    site_crs: str  # metric CRS used for buffers and areas
     env_rep: str  # Monday user id of the environmental rep assigned in the daily huddle
 
     # workspace
@@ -38,7 +41,8 @@ class ScreeningState(TypedDict, total=False):
     # specialists and report
     specialist_results: dict
     report_url: str
-    outcome: Literal["go", "conditional", "no_go", "not_compliant"]
+    outcome: Literal["go", "conditional", "no_go", "not_compliant"]  # a proposal; the rep decides
+    outcome_reasons: list[str]
 
     # bookkeeping: appended by every node, never overwritten
     events: Annotated[list[str], add]

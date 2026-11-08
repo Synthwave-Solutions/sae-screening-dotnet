@@ -12,9 +12,8 @@ def _default_specialists() -> dict[str, Callable[[dict], dict]]:
     from specialists.dffe_interpreter.agent import run as dffe
     from specialists.factcheck.agent import run as factcheck
     from specialists.report.agent import run as report
-    from specialists.spatial.agent import run as spatial
 
-    return {"spatial": spatial, "dffe_interpreter": dffe, "factcheck": factcheck, "report": report}
+    return {"dffe_interpreter": dffe, "factcheck": factcheck, "report": report}
 
 
 @dataclass

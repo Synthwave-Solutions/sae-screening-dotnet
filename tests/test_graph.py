@@ -22,6 +22,10 @@ def test_happy_path_waits_for_plan_then_runs_to_done(make, fields):
     assert fake.lanes["1"] == lanes.DONE
     assert state["compliance"]["status"] == "clear"
     assert set(state["specialist_results"]) >= {"spatial", "dffe_interpreter", "factcheck", "report"}
+    assert 10 < state["site_area_ha"] < 14 and state["site_crs"] == "EPSG:32734"
+    assert any(k.endswith("01 Request/test-farm.kml") for k in fake.files)
+    assert any(k.endswith("05 Report/Screening report (draft).docx") for k in fake.files)
+    assert state["outcome"] == "conditional"  # spatial has not run: a human must look
     assert {r["node"] for r in sink.records} >= {"intake_check", "plan", "compliance_first", "deliver"}
     assert all("latency_ms" in r and r["thread_id"] == "1" for r in sink.records)
 
@@ -56,9 +60,12 @@ def test_missing_information_asks_reps_and_waits(make, fields):
 
 
 def test_point_instead_of_polygon_file_is_missing_information(make, fields):
-    graph, _fake, _ = make(fields | {"spatial_data": "pin.txt"})
+    from tests.conftest import POINT_KML
+
+    graph, fake, _ = make(fields, site_file=("pin.kml", POINT_KML))
     start(graph)
     assert waiting(graph) == "missing_info"
+    assert "polygon" in fake.comments[0]["body"]
 
 
 def test_exclusion_flag_is_a_hard_stop_and_xco_closes(make, fields):
@@ -86,3 +93,34 @@ def test_xco_exception_continues_the_run(make, fields):
     assert waiting(graph) == "xco_decision"
     graph.invoke(Command(resume={"decision": "exception"}), CFG)
     assert fake.lanes["1"] == lanes.DONE
+
+
+def test_full_run_with_layers_flags_the_wetland_for_gabby(make, fields):
+    import copy
+
+    from shapely.geometry import box
+
+    from specialists.intake_triage.agent import parse_kml, to_metric
+    from specialists.spatial.runner import load_catalogue
+    from tests.conftest import KML
+
+    site, _ = to_metric(parse_kml(KML))
+    _, miny, maxx, maxy = site.bounds
+    wetland = box(maxx + 150, miny, maxx + 250, maxy)  # 150 m east of the site
+    cat = copy.deepcopy(load_catalogue())
+    for e in cat["layers"]:
+        e.update(buffer_m=500, hit_rule="flag" if e["id"] == "wetlands" else "note",
+                 source="SANBI test", source_date="2026", attribute="type", rooftop="applies")
+    layers = {e["id"]: [] for e in cat["layers"]} | {"wetlands": [(wetland, {"type": "seep"})]}
+
+    graph, fake, _ = make(fields, layers=layers, catalogue=cat)
+    start(graph)
+    graph.invoke(Command(resume={"approved": True}), CFG)
+    state = graph.get_state(CFG).values
+    spatial = state["specialist_results"]["spatial"]
+    w = next(f for f in spatial["findings"] if f["layer"] == "Wetlands")
+    assert w["result"] == "buffer_hit" and abs(w["distance_m"] - 150) < 1
+    assert state["specialist_results"]["factcheck"]["status"] == "pass"
+    assert state["outcome"] == "conditional"
+    assert any("Wetlands" in r for r in state["outcome_reasons"])
+    assert "The decision is yours" in fake.comments[-1]["body"]

@@ -27,6 +27,44 @@ class MemorySink:
         self.records.append(record)
 
 
+class PostgresSink:
+    """The audit table (technical plan, section 5). Same database as the checkpointer."""
+
+    DDL = """CREATE TABLE IF NOT EXISTS audit_log (
+        id BIGSERIAL PRIMARY KEY, thread_id TEXT, node TEXT, status TEXT, ts TIMESTAMPTZ,
+        latency_ms DOUBLE PRECISION, input JSONB, output JSONB, error TEXT)"""
+
+    def __init__(self, url: str) -> None:
+        from psycopg_pool import ConnectionPool
+
+        self._pool = ConnectionPool(url, kwargs={"autocommit": True}, open=True)
+        with self._pool.connection() as conn:
+            conn.execute(self.DDL)
+
+    def write(self, record: dict) -> None:
+        with self._pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO audit_log (thread_id, node, status, ts, latency_ms, input, output, error) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (record.get("thread_id"), record["node"], record.get("status"), record["timestamp"],
+                 record.get("latency_ms"), json.dumps(record.get("input"), default=str),
+                 json.dumps(record.get("output"), default=str), record.get("error")),
+            )
+
+
+class TeeSink:
+    def __init__(self, *sinks: AuditSink) -> None:
+        self.sinks = sinks
+
+    def write(self, record: dict) -> None:
+        for s in self.sinks:
+            s.write(record)
+
+
+def make_sink(postgres_url: str = "") -> AuditSink:
+    return TeeSink(StdoutSink(), PostgresSink(postgres_url)) if postgres_url else StdoutSink()
+
+
 def _summary(value: Any, limit: int = 2000) -> Any:
     text = json.dumps(value, default=str)
     return value if len(text) <= limit else text[:limit] + "...(truncated)"

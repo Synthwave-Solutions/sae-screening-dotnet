@@ -10,6 +10,8 @@ param imageTag string = 'latest'
 @description('Monthly budget cap in the subscription currency [confirm with Kyle]')
 param budgetAmount int = 200
 param budgetContactEmails array = []
+@description('Postgres for the checkpointer and audit table; off until the Coordinator needs restarts or replicas')
+param deployPostgres bool = false
 
 var name = '${prefix}-${env}'
 
@@ -47,6 +49,11 @@ module apps 'modules/containerapps.bicep' = {
     imageTag: imageTag
     keyVaultUrl: kv.outputs.uri
   }
+}
+
+module pg 'modules/postgres.bicep' = if (deployPostgres) {
+  name: 'postgres'
+  params: { name: '${name}-pg', location: location, adminPrincipalId: identity.properties.principalId, adminPrincipalName: identity.name }
 }
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = if (!empty(budgetContactEmails)) {

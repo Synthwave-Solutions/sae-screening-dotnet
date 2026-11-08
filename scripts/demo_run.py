@@ -8,12 +8,15 @@ from coordinator.audit import MemorySink
 from coordinator.clients.connectors import FakeConnectors
 from coordinator.graph.builder import build_graph
 from coordinator.graph.deps import Deps
+from tests.conftest import KML
 
 ITEM = {
+    "files": {"spatial_data": ("test-farm.kml", KML)},
     "fields": {
         "site_id": "SAE-0001", "site_name": "Test Farm", "screening_type": "ground_mount",
         "spatial_data": "test-farm.kml", "footprint": "12 ha", "company_name": "Example Agri (Pty) Ltd",
         "company_registration": "2020/000001/07", "sales_rep": "101", "engineering_rep": "102", "env_rep": "103",
+        "property": "Portion 12 of farm Example 345", "servitudes": "none known",
     }
 }
 

@@ -41,11 +41,15 @@ def _nodes() -> dict:
 
 
 def make_checkpointer(postgres_url: str = ""):
+    """In memory for local runs and tests; Postgres in Azure so a screening survives restarts and the
+    days it can sit waiting for a plan approval or an XCO decision."""
     if not postgres_url:
         return InMemorySaver()
-    from langgraph.checkpoint.postgres import PostgresSaver  # optional extra: sae-screening[postgres]
+    from langgraph.checkpoint.postgres import PostgresSaver  # extra: sae-screening[postgres]
+    from psycopg_pool import ConnectionPool
 
-    saver = PostgresSaver.from_conn_string(postgres_url).__enter__()
+    pool = ConnectionPool(postgres_url, kwargs={"autocommit": True, "prepare_threshold": 0}, open=True)
+    saver = PostgresSaver(pool)
     saver.setup()
     return saver
 
