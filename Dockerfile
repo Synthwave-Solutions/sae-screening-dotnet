@@ -10,6 +10,7 @@ COPY connectors ./connectors
 COPY specialists ./specialists
 COPY config ./config
 COPY scripts ./scripts
+RUN uv sync --no-dev --frozen
 ENV SERVICE=coordinator PORT=8000
 EXPOSE 8000
-CMD ["sh", "-c", "uv run --no-dev uvicorn ${SERVICE}.app:app --host 0.0.0.0 --port ${PORT}"]
+CMD ["sh", "-c", "/app/.venv/bin/uvicorn ${SERVICE}.app:app --host 0.0.0.0 --port ${PORT}"]
