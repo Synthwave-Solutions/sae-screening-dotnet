@@ -18,9 +18,10 @@ def _model():
     if not llm.is_configured():
         return None, None, None
     sys = system_prompt()
+    research = (lambda prompt, n: llm.research(sys, prompt, n)) if llm.supports_research() else None
     return (lambda prompt, out: llm.parse(sys, prompt, out),
             lambda prompt: llm.complete(sys, prompt),
-            lambda prompt, n: llm.research(sys, prompt, n))
+            research)
 
 
 def load_annexure(connectors, settings, rules) -> annexure.Annexure:
@@ -65,6 +66,20 @@ class ReportKyc:
         return [h for h in self._hits if h.entity_name.strip().lower() in (key, "") or key in h.entity_name.lower()]
 
 
+def research_activities(research_fn, entity, annex, rules, project) -> str:
+    """Session 3: "we do a Google search on their company" to see whether an exclusion criterion applies."""
+    from string import Template
+
+    from specialists.compliance.prompts import load_prompt
+
+    prompt = Template(load_prompt("activities.md")).substitute(
+        entity=entity.name, registration=entity.registration or "unknown",
+        context=project.description or "a solar energy project",
+        criteria="\n".join(f"{c.id}. {c.text}" for c in annex.criteria))
+    text, sources = research_fn(prompt, int(rules["kyc"]["online_research"].get("max_searches", 8)))
+    return text + ("\nSources: " + ", ".join(s["url"] for s in sources[:10]) if sources else "")
+
+
 def run_check(connectors, settings, fields: dict, folder_path: str, extra_kyc=None) -> tuple[dict, str]:
     """Run both checks and save the document. Returns (full result, document url)."""
     rules = agent.load_rules()
@@ -75,8 +90,11 @@ def run_check(connectors, settings, fields: dict, folder_path: str, extra_kyc=No
     research = None
     if research_fn and settings.web_research_enabled and rules["kyc"]["online_research"]["enabled"]:
         research = OnlineResearch(research_fn, rules)
-    result = agent.run(entities, kyc, rules, project=agent.project_from_fields(fields),
-                       annexure=load_annexure(connectors, settings, rules), research=research,
+    annex = load_annexure(connectors, settings, rules)
+    project = agent.project_from_fields(fields)
+    if research_fn and settings.web_research_enabled and rules["kyc"]["online_research"].get("clarify_exclusions"):
+        project.researched_activities = research_activities(research_fn, entities[0], annex, rules, project)
+    result = agent.run(entities, kyc, rules, project=project, annexure=annex, research=research,
                        fields=fields, parse=parse, write=write)
     url = connectors.upload_file(folder, document.FILENAME, document.build(result, fields))
     return result, url

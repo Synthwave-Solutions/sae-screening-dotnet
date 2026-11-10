@@ -100,7 +100,9 @@ def test_online_research_keeps_sources_and_low_confidence_is_a_note():
     out = run([Entity("client", "Acme Solar", "2020/2/07")], rules=rules, research=OnlineResearch(fake_research, rules),
               project=agent.Project(contract_type="PPA"))
     sev = {f["source"]: f["severity"] for f in out["findings"]}
-    assert sev == {"https://news.example/a": "flag", "https://list.example/b": "note"}
+    # session 3: SearchWorks is the KYC check; online research only adds notes
+    assert sev == {"https://news.example/a": "note", "https://list.example/b": "note"}
+    assert out["status"] == "clear" and "supplementary to SearchWorks" in out["findings"][0]["detail"]
 
 
 def test_unread_searchworks_report_is_never_silently_clear():

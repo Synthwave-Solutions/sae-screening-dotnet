@@ -43,6 +43,7 @@ class Project:
     screening_type: str = ""
     contract_type: str = ""
     funder: str = ""
+    researched_activities: str = ""  # what online research found the company does (for the exclusion check)
 
     def as_text(self) -> str:
         return "\n".join(f"{k.replace('_', ' ')}: {v}" for k, v in asdict(self).items() if v)
@@ -172,9 +173,14 @@ def kyc_check(entities: list[Entity], rules: dict, providers: list[KycProvider],
             for hit in provider.check(entity):
                 if hit.category not in categories:
                     continue
-                if _is_url(hit.source):  # online research: the model checked identity; low confidence is a note
+                if _is_url(hit.source):  # online research: supplementary, a note unless the rules allow flags
                     confirmed = not hit.summary.startswith("[unconfirmed]")
                     why = "" if confirmed else ", possibly another company"
+                    if confirmed and not rules["kyc"]["online_research"].get("can_flag", False):
+                        findings.append(Finding("kyc", "note", entity.name,
+                                                f"{hit.category}: {hit.summary} (online research, supplementary to "
+                                                "SearchWorks)", hit.source, hit.category, hit.source_date))
+                        continue
                 else:  # report: the registration number must match
                     confirmed = (not rules["kyc"]["require_identifier_match"]
                                  or bool(hit.registration and entity.registration

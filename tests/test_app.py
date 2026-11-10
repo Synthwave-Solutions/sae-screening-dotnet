@@ -94,3 +94,46 @@ def test_board_plan_has_all_lanes():
     assert steps[0][0] == "create_board"
     assert "Finished (not compliant)" in steps[1][1]["defaults"]
     assert "Flagged (EXCO decision)" in steps[1][1]["defaults"]
+
+
+def test_monday_webhook_jwt_is_verified():
+    import base64
+
+    from connectors.monday_oauth import verify_webhook
+
+    def b64(d):
+        return base64.urlsafe_b64encode(d).rstrip(b"=").decode()
+
+    head, payload = b64(b'{"alg":"HS256","typ":"JWT"}'), b64(json.dumps({"exp": time.time() + 60}).encode())
+    sig = b64(hmac.new(b"sign", f"{head}.{payload}".encode(), hashlib.sha256).digest())
+    assert verify_webhook(f"{head}.{payload}.{sig}", "sign")
+    assert not verify_webhook(f"{head}.{payload}.{sig}", "other")
+    assert not verify_webhook(None, "sign")
+
+
+def test_monday_token_store_and_fallback(tmp_path, monkeypatch):
+    from connectors import monday_oauth
+
+    monkeypatch.setenv("MONDAY_TOKEN_FILE", str(tmp_path / "t.json"))
+    monkeypatch.delenv("MONDAY_TOKEN_STORE_URL", raising=False)
+    monkeypatch.setenv("MONDAY_CLIENT_ID", "cid")
+    import pytest
+
+    with pytest.raises(RuntimeError, match="not authorised"):
+        monday_oauth.access_token()
+    monday_oauth._save({"access_token": "tok", "refresh_token": "r"})
+    assert monday_oauth.access_token() == "tok"
+    url, state = monday_oauth.authorize_url("https://x/cb")
+    assert "client_id=cid" in url and state
+
+
+def test_llm_provider_switch(monkeypatch):
+    from coordinator import llm
+    from coordinator.config import get_settings
+
+    s = get_settings()
+    monkeypatch.setattr(s, "llm_provider", "azure_openai")
+    monkeypatch.setattr(s, "azure_openai_endpoint", "https://x.openai.azure.com")
+    monkeypatch.setattr(s, "azure_openai_deployment", "gpt")
+    assert llm.is_configured() and not llm.supports_research()
+    assert llm.research("s", "u") == ("", [])

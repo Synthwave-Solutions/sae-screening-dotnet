@@ -11,6 +11,7 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from langgraph.types import Command
 
 from coordinator import commands
@@ -59,11 +60,35 @@ def health() -> dict:
     return {"status": "ok", "env": settings.app_env, "model": settings.foundry_model}
 
 
+@app.get("/oauth/monday/start")
+def monday_oauth_start() -> RedirectResponse:
+    """A person with access to the screening board opens this once (session 3: Gabby) and approves."""
+    from connectors.monday_oauth import authorize_url
+
+    url, _ = authorize_url(f"{settings.public_url}/oauth/monday/callback")
+    return RedirectResponse(url)
+
+
+@app.get("/oauth/monday/callback")
+def monday_oauth_callback(code: str = "", error: str = "") -> dict:
+    if error or not code:
+        raise HTTPException(400, f"Monday authorisation failed: {error or 'no code'}")
+    from connectors.monday_oauth import exchange_code
+
+    token = exchange_code(code, f"{settings.public_url}/oauth/monday/callback")
+    return {"authorised": True, "scope": token.get("scope", ""), "refreshable": bool(token.get("refresh_token"))}
+
+
 @app.post("/webhooks/monday")
 async def monday_webhook(request: Request, background: BackgroundTasks) -> dict:
     body = await request.json()
     if "challenge" in body:  # Monday verifies a new webhook URL by echoing the challenge
         return {"challenge": body["challenge"]}
+    if settings.monday_signing_secret:
+        from connectors.monday_oauth import verify_webhook
+
+        if not verify_webhook(request.headers.get("authorization"), settings.monday_signing_secret):
+            raise HTTPException(401, "bad Monday signature")
 
     event = body.get("event", {})
     item_id = str(event.get("pulseId") or event.get("itemId") or "")

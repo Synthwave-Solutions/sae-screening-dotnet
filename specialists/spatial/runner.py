@@ -30,6 +30,34 @@ class Finding:
     legislation: str | None = None
     needs_human: bool = False
     reason: str = ""
+    risk: str | None = None  # high | medium | low | negligible, from the attribute rules (session 3)
+    checklist_item: str | None = None
+    triggers: list[str] = field(default_factory=list)  # Appendix B ids a hit sets off
+    on_site_check: bool = False  # a high-risk item: the focus of an on-site investigation, never a stop
+
+RISK_ORDER = ["negligible", "low", "medium", "high"]
+
+
+def site_province(site: BaseGeometry, catalogue: dict, layers: dict) -> str | None:
+    """The province the site is in, from the province boundaries layer (largest overlap wins)."""
+    pid = catalogue.get("province_layer")
+    feats = layers.get(pid) if pid else None
+    if not feats:
+        return None
+    best = max(feats, key=lambda fa: fa[0].intersection(site).area, default=None)
+    if best is None or best[0].intersection(site).area == 0:
+        return None
+    attrs = best[1]
+    return attrs.get("province") or attrs.get("PROVINCE") or attrs.get("name") or attrs.get("NAME")
+
+
+def _risk(entry: dict, hits: list[tuple[BaseGeometry, dict]]) -> str | None:
+    rules, attr = entry.get("attribute_rules") or {}, entry.get("attribute")
+    if not rules or not attr:
+        return None
+    levels = [rules.get(str(a.get(attr))) for _, a in hits]
+    levels = [lv for lv in levels if lv in RISK_ORDER]
+    return max(levels, key=RISK_ORDER.index) if levels else None
 
 
 def load_catalogue(path: Path = CATALOGUE_PATH) -> dict:
@@ -43,9 +71,17 @@ def run_model(site: BaseGeometry, screening_type: str, catalogue: dict,
         raise SiteGeometryError(f"site is a {site.geom_type}; a polygon is required")
 
     findings: list[Finding] = []
+    province = site_province(site, catalogue, layers)
     for entry in catalogue["layers"]:
+        if entry["id"] == catalogue.get("province_layer"):
+            continue  # used to pick the province files, not a screening layer
         base = {"layer": entry["name"], "source": entry.get("source"), "source_date": entry.get("source_date"),
-                    "buffer_m": entry.get("buffer_m"), "meaning": entry.get("meaning"), "legislation": entry.get("legislation")}
+                "buffer_m": entry.get("buffer_m"), "meaning": entry.get("meaning"), "legislation": entry.get("legislation"),
+                "checklist_item": entry.get("checklist_item")}
+        if entry.get("scope") == "province" and province and entry.get("province") \
+                and entry["province"].lower() != str(province).lower():
+            findings.append(Finding(**base, result="not_applicable", reason=f"other province (site in {province})"))
+            continue
         if screening_type == "rooftop" and entry.get("rooftop") == "not_applicable":
             findings.append(Finding(**base, result="not_applicable", reason="rooftop, by catalogue rule"))
             continue
@@ -66,12 +102,17 @@ def run_model(site: BaseGeometry, screening_type: str, catalogue: dict,
         if not hits:
             findings.append(Finding(**base, result="no_hit"))
             continue
+        risk = _risk(entry, hits)
+        high = risk == "high"
         findings.append(Finding(
             **base,
             result="site_hit" if site_hits else "buffer_hit",
             distance_m=round(min(g.distance(site) for g, _ in hits), 1),
             attributes=[{attr: a.get(attr)} if attr else a for _, a in hits],
-            needs_human=entry["hit_rule"] == "flag",
-            reason=f"rule: {entry['hit_rule']}",
+            needs_human=entry["hit_rule"] == "flag" or high,
+            reason=f"rule: {entry['hit_rule']}" + (f", risk {risk} by attribute" if risk else ""),
+            risk=risk,
+            triggers=list(entry.get("triggers") or []),
+            on_site_check=high,
         ))
     return [asdict(f) for f in findings]

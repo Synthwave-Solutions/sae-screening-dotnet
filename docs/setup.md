@@ -7,13 +7,17 @@ Everything is in code. What is left is filling in settings and secrets, in this 
 | What | Who | Where it goes |
 |---|---|---|
 | App registration + service principal, Graph `Sites.Selected` granted on the screening site | Kyle | `graphTenantId`, `graphClientId` in `infra/main.bicepparam`; secret `graph-client-secret` in Key Vault |
-| Monday service account API key, scoped to the screening board | Kyle | secret `monday-api-key` |
+| Monday OAuth app (done by Kyle): client id, client secret, signing secret | Kyle | `MONDAY_CLIENT_ID` setting; secrets `monday-client-secret`, `monday-signing-secret` |
+| Access to the screening board for Geoff, then a one-time authorisation by a person with board access: open `https://<coordinator>/oauth/monday/start` | Gabby | the token store (Postgres) |
 | Slack app from `infra/slack-app-manifest.yaml`, installed, invited to the EXCO channel | Kyle | secrets `slack-bot-token`, `slack-signing-secret`; `slackExcoChannelId` |
-| Claude Sonnet 5.5 deployment in Microsoft Foundry, the identity granted access | Kyle | `foundryResource` |
+| Claude Sonnet 5.5 in Microsoft Foundry: a region that offers it (US or Sweden Central) and a subscription that allows it; or an Azure OpenAI deployment as the fallback (`LLM_PROVIDER=azure_openai`) | Kyle | `foundryResource`, or `AZURE_OPENAI_*` |
 | A random jobs token (`openssl rand -hex 32`) | whoever deploys | secret `jobs-token` |
 | SearchWorks API access, after SearchWorks signs off (ADR-42) | SearchWorks contact | `searchworksApiUrl`; secret `searchworks-api-key` |
 
 ## 2. Deploy
+
+Solar Africa runs its infrastructure with Terraform in a separate repository (ADR-46). The Bicep in `infra/`
+is a reference for the resources and settings; carry the same settings and secret names into Terraform.
 
 ```bash
 az deployment group create -g <rg> -f infra/main.bicep -p infra/main.bicepparam

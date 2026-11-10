@@ -4,7 +4,7 @@ import os
 
 import httpx
 
-from connectors.auth import secret
+from connectors.monday_oauth import access_token
 
 API_URL = os.getenv("MONDAY_API_URL", "https://api.monday.com/v2")
 API_VERSION = os.getenv("MONDAY_API_VERSION", "2025-04")
@@ -19,7 +19,7 @@ def gql(query: str, variables: dict | None = None) -> dict:
     r = httpx.post(
         API_URL,
         json={"query": query, "variables": variables or {}},
-        headers={"Authorization": secret("monday-api-key"), "API-Version": API_VERSION},
+        headers={"Authorization": access_token(), "API-Version": API_VERSION},
         timeout=30,
     )
     r.raise_for_status()

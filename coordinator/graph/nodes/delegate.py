@@ -11,6 +11,10 @@ def delegate(state: dict, deps: Deps) -> dict:
     except NotImplementedError as exc:
         spatial = {"status": "stub", "note": str(exc)}
     results = {"spatial": spatial}
+    from specialists.spatial import document as spatial_doc
+
+    results["spatial"]["doc_url"] = deps.connectors.upload_file(
+        f"{state['folder_path']}/{spatial_doc.FOLDER}", spatial_doc.FILENAME, spatial_doc.build(spatial, state["fields"]))
 
     if state["fields"].get("screening_type") == "ground_mount":
         dffe_dir = f"{state['folder_path']}/03 DFFE"

@@ -14,7 +14,10 @@ Two separate checks, every time (CK-D01):
    company? Reputational risk is the core (CK-D04): sanctions, embargoes, legal review or many legal battles,
    major social issues, environmental concerns, ESG flags, and whether the customer is reliable.
 
-Your sources are the SearchWorks report and online research (CK-D05). Nothing else counts as evidence.
+Your KYC evidence is the SearchWorks report: that is the company's KYC check and its stance on how it searches.
+Online research is supplementary (session 3): use it to find out what the company actually does, so you can
+judge whether an Annexure A criterion applies, and to add notes. It never raises a KYC flag on its own.
+Supplementary criteria (for example the IFC exclusion list and its thresholds) help you judge a criterion.
 
 ## How you judge
 

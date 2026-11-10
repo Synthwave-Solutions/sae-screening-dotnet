@@ -11,6 +11,15 @@ class Settings(BaseSettings):
     connectors_mode: str = "fake"  # fake | http
     connectors_url: str = "http://localhost:8001"
 
+    # Model provider (session 3): Claude is only offered in some regions (US, Sweden Central) and Solar Africa's
+    # subscription does not allow it yet. "azure_openai" is the fallback until that is solved: same calls,
+    # no web search (online research is then off).
+    llm_provider: str = "foundry_claude"  # foundry_claude | azure_openai
+    azure_openai_endpoint: str = ""  # https://<resource>.openai.azure.com
+    azure_openai_deployment: str = ""  # the model deployment name
+    azure_openai_api_version: str = "2024-10-21"
+    azure_openai_api_key: str = ""  # local only; managed identity in Azure
+
     foundry_resource: str = ""
     foundry_model: str = "claude-sonnet-5-5"
     foundry_effort: str = "medium"
@@ -27,7 +36,10 @@ class Settings(BaseSettings):
     slack_signing_secret: str = ""  # verifies Slack events (Key Vault: slack-signing-secret)
     slack_exco_channel_id: str = ""  # the existing EXCO channel
     exco_approver_slack_ids: str = ""  # comma separated; empty = anyone in the channel may give the okay
-    jobs_token: str = ""  # bearer token for /jobs/* (monitoring, EXCO polling) and /webhooks/searchworks
+    jobs_token: str = ""
+    # Monday OAuth (session 3): the app's signing secret verifies webhooks; the public URL builds the callback
+    monday_signing_secret: str = ""
+    public_url: str = ""  # e.g. https://<coordinator-fqdn>  # bearer token for /jobs/* (monitoring, EXCO polling) and /webhooks/searchworks
 
     # Fields the Coordinator needs before it can plan (Appendix B of the technical plan). [confirm with Gabby]
     required_fields: tuple[str, ...] = (

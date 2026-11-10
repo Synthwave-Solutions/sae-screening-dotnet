@@ -13,8 +13,10 @@ parent company. It writes one check document, updates Monday, and on a flag brin
 approved plan
   -> exclusion check (Annexure A, versioned)          specialists/compliance/agent.py exclusion_check
   -> KYC check, if needed                             agent.kyc_check
-       SearchWorks report (PDF in 04 Compliance, or the API after sign-off)   searchworks.py, connectors/kyc.py
-       online research (web search through Foundry)                          research.py
+       SearchWorks report: THE KYC check (PDF in 04 Compliance, or the API after sign-off)   searchworks.py
+       online research, supplementary: notes only (ADR-47)                                  research.py
+  (exclusion check is helped by online research into what the company does, and by supplementary criteria
+   such as the IFC exclusion list: service.research_activities, prompts/activities.md)
   -> verdict: CLEAR or FLAG, reasons, the issue       agent.run
   -> check document in 04 Compliance                 document.build
   -> Monday: note with the link, compliance_check link column
@@ -60,4 +62,5 @@ online research, and the reasons are a template. Nothing is silently treated as 
 - Trusted and ignored online sources (`rules.yaml` `kyc.online_research`).
 - POPIA: lawful basis and retention for KYC on private individuals.
 - SearchWorks: sign-off for the agent's access, the API, alerts on screened companies.
-- Monitoring frequency.
+- Supplementary exclusion criteria (IFC list) in SharePoint: Gabby.
+- A short user guide for EXCO: decide in the thread under the agent's message (ADR-54).

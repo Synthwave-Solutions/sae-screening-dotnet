@@ -33,7 +33,7 @@ param webResearchEnabled bool = true
 param searchworksApiUrl string = ''
 param searchworksReportPath string = '/company/report'
 param excoPollCron string = '*/10 * * * *'
-param monitoringCron string = '0 6 1 * *'
+param monitoringCron string = '0 6 * * 1'
 
 var settings = [
   { name: 'APP_ENV', value: env }

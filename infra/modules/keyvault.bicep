@@ -1,5 +1,6 @@
 // Secrets, set by IT, never by the pipeline (ADR-18, ADR-20, CK-D13). Names the code reads:
-//   monday-api-key        Monday service account key, scoped to the screening board
+//   monday-client-secret  the Monday OAuth app's client secret (ADR-44); the client id is a setting
+//   monday-signing-secret verifies Monday webhooks
 //   graph-client-secret   app registration with Graph Sites.Selected on the screening site
 //   slack-bot-token       the agent's own Slack app (xoxb-...), see infra/slack-app-manifest.yaml
 //   slack-signing-secret  verifies Slack events on /webhooks/slack

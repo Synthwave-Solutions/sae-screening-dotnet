@@ -15,7 +15,7 @@ param settings array
 @description('Cron for the EXCO polling fallback (session 3: every 10 minutes)')
 param excoPollCron string = '*/10 * * * *'
 @description('Cron for client monitoring (CK-D14) [confirm frequency]')
-param monitoringCron string = '0 6 1 * *'
+param monitoringCron string = '0 6 * * 1'
 
 resource cae 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: '${name}-env'

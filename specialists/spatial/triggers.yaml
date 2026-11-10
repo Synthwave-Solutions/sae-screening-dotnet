@@ -1,0 +1,11 @@
+# Appendix B of the screening report: trigger lists for environmental approvals (session 3).
+# A spatial finding with one of these trigger ids feeds the screening checklist and Appendix B, which in turn
+# feed the main checklist: "you have triggered X, so you need this assessment or this permit".
+# Gabby owns this list; ids are referenced from layer_catalogue.yaml (triggers: [...]). [confirm all]
+version: draft-2026-11-10
+owner: Gabriella Duncan
+triggers: []
+#  - id: ea_listing_notice_1
+#    name: Environmental authorisation, listing notice 1 activity
+#    requirement: Basic assessment
+#    legislation: NEMA EIA Regulations

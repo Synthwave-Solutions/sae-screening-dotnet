@@ -4,19 +4,30 @@ The Screening Coordinator and its specialists for Solar Africa Energy's environm
 Pétanque NXT. Source of truth for the design: the technical plan v1.1 (sessions 2 and 3) and the decision
 log in [`docs/adr`](docs/adr/README.md).
 
-**Status (10 November 2026, after session 3):** the Coordinator graph runs end to end in memory, and the
+**Status (10 November 2026, after session 3, checked against the full transcript):** the Coordinator graph runs end to end in memory, and the
 Compliance & KYC agent is built to the session 3 design: Annexure A from SharePoint, the SearchWorks report,
 online research through Foundry, a separate check document, the flagged lane with Rethabile tagged, the EXCO
 channel in Slack, the decision logged with who, when and the grounds, the 10-minute polling fallback, opt-in
-monitoring and POPIA redaction. Monday, SharePoint, Slack, SearchWorks and PyQGIS are written against the real
+monitoring and POPIA redaction. Spatial carries the session 3 design: national and province layers, attribute
+rules that set the risk, high-risk items as on-site checks, the findings document and Appendix B triggers.
+Monday runs through the OAuth app; the model provider can fall back to Azure OpenAI. Monday, SharePoint, Slack, SearchWorks and PyQGIS are written against the real
 APIs but not yet run against the client tenant: the prerequisites gate that. What is left is configuration:
 see [`docs/setup.md`](docs/setup.md).
+
+## How this repository relates to Geoff's
+
+Geoff has his own repository (in Solar Africa's environment) that deploys to the container app, with
+infrastructure in Terraform in a separate repository. Agreed in session 3: Michael reviews Geoff's code and
+amends it from the sessions. This repository is the worked reference: real code per node, connector and
+specialist, tested end to end in memory, so each part can be compared and carried over. Where the two
+differ (for example Postgres here versus Cosmos DB there, Bicep here versus Terraform there), Geoff's choices
+for the platform stand; the logic, prompts and rules carry over.
 
 ## Quick start
 
 ```bash
 uv sync --all-groups
-uv run pytest -q                        # 46 tests: every graph path, compliance, Slack, jobs, specialists
+uv run pytest -q                        # 53 tests: every graph path, compliance, spatial, Slack, OAuth, jobs
 uv run python -m scripts.demo_run       # one test screening end to end, in memory
 make board-dry-run                      # what the Monday board script will create
 make run-coordinator                    # http://localhost:8000/health

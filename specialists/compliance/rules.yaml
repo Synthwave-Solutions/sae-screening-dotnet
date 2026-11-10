@@ -10,6 +10,9 @@ apply_to: [client, parent]
 # The file path is configuration (ANNEXURE_A_PATH). Its version (file name plus content hash) is recorded on
 # every check. The categories below are used only when Annexure A cannot be read, and say so in the document.
 annexure_a:
+  # Supplementary knowledge for judging a criterion, e.g. the IFC exclusion list with its thresholds
+  # ("no alcohol companies" may only apply above a share of revenue). Gabby adds these to SharePoint.
+  supplementary: []                       # [confirm] SharePoint paths
   fallback:
     name: "Built-in fallback (Annexure A not read)"
     version: fallback-2026-11-10
@@ -19,6 +22,9 @@ annexure_a:
         keywords: [brewery, distillery, winery, alcoholic beverages]
 
 # CK-D04, CK-D05: what KYC covers and where the evidence comes from.
+# Session 3: SearchWorks IS the KYC check; the company has its stance on how it searches. Online research
+# is supplementary: it clarifies whether an exclusion criterion applies (what does the company actually do)
+# and may add notes, but it never raises a KYC flag on its own.
 kyc:
   categories: [sanctions, embargoes, legal, social, environmental, esg, reliability]
   always_flag: [sanctions, embargoes]     # a flag under any contract type
@@ -29,6 +35,8 @@ kyc:
     report_folder: "04 Compliance"        # fallback: the rep drops the SearchWorks PDF here
   online_research:
     enabled: true
+    can_flag: false                       # supplementary: findings are notes for the rep
+    clarify_exclusions: true              # research the company's activities for the exclusion check
     max_searches: 8
     trusted_sources: []                   # [confirm] sources the team trusts
     ignore_sources: []
@@ -66,7 +74,7 @@ monitoring:
   field: monitor_client
   proposal_field: proposal_status
   stop_on: [lost]
-  interval_days: 30                       # [confirm]
+  interval_days: 7                        # session 3: once a week is fine
 
 # CK-D15: personal data stays in the check document.
 privacy:

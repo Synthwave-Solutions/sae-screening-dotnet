@@ -13,6 +13,8 @@ app = FastAPI(title="SAE Screening Connectors")
 BOARD_ID = os.getenv("MONDAY_BOARD_ID", "")
 LAYERS_PATH = os.getenv("SHAREPOINT_LAYERS_PATH", "")  # where Gabby moved the screening layers
 LAYERS_CACHE = Path(os.getenv("LAYERS_CACHE", "/tmp/sae-layers"))
+# The layers mounted from Azure Files (about 7 GB, set up by the platform team): read in place, no mirroring.
+LAYERS_LOCAL_PATH = os.getenv("LAYERS_LOCAL_PATH", "")
 
 
 class CommentIn(BaseModel):
@@ -101,16 +103,18 @@ def folder_files(folder_path: str) -> dict:
 def spatial_run(body: SpatialIn) -> dict:
     """Mirror the layers, then run the standard model through PyQGIS."""
     catalogue = load_catalogue()
-    if not LAYERS_PATH or not any(e.get("buffer_m") is not None for e in catalogue["layers"]):
+    if not (LAYERS_PATH or LAYERS_LOCAL_PATH) or not any(e.get("buffer_m") is not None for e in catalogue["layers"]):
         from specialists.spatial.agent import run_on_geojson
 
         return run_on_geojson(body.site_geojson, body.screening_type, None, catalogue)
     from specialists.spatial.qgis_runner import run_model_qgis
 
-    sharepoint.download_folder(LAYERS_PATH, LAYERS_CACHE)
-    findings = run_model_qgis(body.site_geojson, body.screening_type, catalogue, LAYERS_CACHE)
+    root = Path(LAYERS_LOCAL_PATH) if LAYERS_LOCAL_PATH else LAYERS_CACHE
+    if not LAYERS_LOCAL_PATH:
+        sharepoint.download_folder(LAYERS_PATH, LAYERS_CACHE)
+    findings = run_model_qgis(body.site_geojson, body.screening_type, catalogue, root)
     return {"status": "done", "catalogue_version": catalogue["version"], "findings": findings,
-            "source": f"Spatial model over {LAYERS_PATH}", "for_gabby": [f for f in findings if f["needs_human"]]}
+            "source": f"Spatial model over {LAYERS_LOCAL_PATH or LAYERS_PATH}", "for_gabby": [f for f in findings if f["needs_human"]]}
 
 
 # ---- Slack: the EXCO channel (CK-D08) ------------------------------------------------------------------
