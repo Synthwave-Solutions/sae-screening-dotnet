@@ -13,5 +13,5 @@ def after_compliance(state: dict) -> str:
     return "xco_decision" if state["compliance"]["status"] == "flag" else "delegate"
 
 
-def after_xco(state: dict) -> str:
+def after_record(state: dict) -> str:
     return "delegate" if state.get("xco_decision") == "exception" else "close_not_compliant"

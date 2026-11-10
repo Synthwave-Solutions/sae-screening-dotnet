@@ -1,30 +1,73 @@
-# Compliance & KYC rules. DRAFT for working session 3 (10 November 2026).
-# Every value marked [confirm] is decided in the session; the agent reads this file, it does not improvise.
-version: draft-2026-11-10
-owner: "[confirm: one named owner keeps the lists current]"
+# Compliance & KYC rules, as designed in working session 3 (10 November 2026).
+# The agent reads this file; it does not improvise. Every [confirm] is still open with the team.
+version: 2026-11-10
+owner: "[confirm: one named owner keeps Annexure A and this file current]"
 
-# Decision 03: who the checks apply to. Proposal: client and parent. Ultimate owner still open.
+# Who the checks apply to: the client and its parent company.
 apply_to: [client, parent]
 
-# Decision 01: the KYC flags. A hit without a confirming identifier is a note, not a flag (proposal).
+# CK-D02: Annexure A in the SharePoint folder is the exclusion list, for both screenings.
+# The file path is configuration (ANNEXURE_A_PATH). Its version (file name plus content hash) is recorded on
+# every check. The categories below are used only when Annexure A cannot be read, and say so in the document.
+annexure_a:
+  fallback:
+    name: "Built-in fallback (Annexure A not read)"
+    version: fallback-2026-11-10
+    criteria:
+      - id: F1
+        text: Alcoholic beverages
+        keywords: [brewery, distillery, winery, alcoholic beverages]
+
+# CK-D04, CK-D05: what KYC covers and where the evidence comes from.
 kyc:
-  provider: searchworks          # Decision 06: report in the folder now, API when available
-  flag_categories: [sanctions, embargoes, environmental, social, legal]
-  require_identifier_match: true # registration number must match, otherwise the hit is a note
+  categories: [sanctions, embargoes, legal, social, environmental, esg, reliability]
+  always_flag: [sanctions, embargoes]     # a flag under any contract type
+  require_identifier_match: true          # a name match without the registration number is a note
+  # When the KYC check may be skipped. Still open with the team: until then it always runs.
+  skip_when: []                           # [confirm] e.g. existing_customer_recent_kyc
+  searchworks:
+    report_folder: "04 Compliance"        # fallback: the rep drops the SearchWorks PDF here
+  online_research:
+    enabled: true
+    max_searches: 8
+    trusted_sources: []                   # [confirm] sources the team trusts
+    ignore_sources: []
 
-# Decision 02: the exclusion lists. Version recorded on every check.
-exclusion_lists:
-  - name: SAE exclusion list
-    version: "[confirm]"
-    categories:
-      # The one example the team gave in session 2. The full list comes from the team.
-      - category: Alcoholic beverages
-        sub_categories: [brewery, distillery, winery, alcoholic beverages]
-  # Funder lists are added as funders join, same shape.
+# CK-D12: the contract type changes how legal and reliability concerns weigh.
+contract_type:
+  field: contract_type
+  ppa:
+    labels: [PPA, ppa, power purchase agreement]
+    flag_categories: [sanctions, embargoes, legal, social, environmental, esg, reliability]
+  outright_purchase:
+    labels: [Outright purchase, outright purchase, ORP, orp]
+    flag_categories: [sanctions, embargoes, social, environmental, esg]
+  unknown:
+    flag_categories: [sanctions, embargoes, legal, social, environmental, esg, reliability]
 
-# Decision 04 and 05: any flag is a hard stop, escalated to XCO through Rethabile; sales only after XCO decides.
+# CK-D03: any single hit is a flag; a flag is a hard stop until EXCO decides.
 hard_stop_on: [exclusion, kyc]
+
+# CK-D08, CK-D09: where a flag goes and what EXCO always gets.
 escalation:
-  to: XCO
-  via: "Rethabile Mbokodi"
-  one_page: [finding, source, list_item, recommendation]
+  monday_lane: "Flagged (EXCO decision)"
+  monday_mention: Rethabile               # Monday user id in XCO_ESCALATION_USER_ID
+  slack_channel: EXCO channel             # Slack channel id in SLACK_EXCO_CHANNEL_ID
+  message_fields: [contract_type, project_description, issue]
+
+# CK-D10: any sign of an okay is enough; grounds are logged when given.
+go_ahead:
+  any_okay: true
+  ask_for_grounds: false
+  approvers: []                           # [confirm] Slack user ids allowed to decide; empty = anyone in the channel
+
+# CK-D14: monitoring is opt-in per item and stops when the proposal is lost.
+monitoring:
+  field: monitor_client
+  proposal_field: proposal_status
+  stop_on: [lost]
+  interval_days: 30                       # [confirm]
+
+# CK-D15: personal data stays in the check document.
+privacy:
+  redact_in: [monday, slack, logs]

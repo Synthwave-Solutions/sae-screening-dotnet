@@ -6,9 +6,19 @@ ScreeningType = Literal["rooftop", "ground_mount"]
 
 
 class ComplianceResult(TypedDict, total=False):
+    """The verdict only (CK-D16): KYC details stay in the check document in SharePoint."""
     status: Literal["clear", "flag"]
-    findings: list[dict]
+    issue: str
+    flags: int
+    notes: int
+    flag_kinds: list[str]
     list_versions: dict[str, str]
+    rules_version: str
+    contract_type: str
+    kyc_ran: bool
+    checked_at: str
+    doc_url: str
+    slack: dict | None  # {"channel", "ts", "permalink"} of the flag message in the EXCO channel
 
 
 class ScreeningState(TypedDict, total=False):
@@ -37,6 +47,7 @@ class ScreeningState(TypedDict, total=False):
     # compliance first (HITL gate 2)
     compliance: ComplianceResult
     xco_decision: Literal["exception", "not_compliant"]
+    xco_detail: dict  # who, when, grounds, channel, permalink (CK-D10)
 
     # specialists and report
     specialist_results: dict

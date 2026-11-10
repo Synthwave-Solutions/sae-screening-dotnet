@@ -1,0 +1,30 @@
+# The agent's own Slack app (CK-D13). Create it from this manifest in the Solar Africa workspace
+# (api.slack.com/apps > Create New App > From a manifest), install it, invite it to the EXCO channel, then put
+# the Bot User OAuth Token in Key Vault as slack-bot-token and the Signing Secret as slack-signing-secret.
+display_information:
+  name: Screening Agent
+  description: Raises compliance flags from environmental screenings and records EXCO's decision.
+  background_color: "#0071b5"
+features:
+  bot_user:
+    display_name: Screening Agent
+    always_online: true
+oauth_config:
+  scopes:
+    bot:
+      - chat:write          # post the flag and the "logged" reply
+      - files:write         # attach the Compliance and KYC check document
+      - channels:history    # read replies in the thread (public channel)
+      - groups:history      # read replies in the thread (private channel)
+      - reactions:read      # a thumbs up counts as an okay
+      - users:read          # log who decided by name
+settings:
+  event_subscriptions:
+    request_url: https://<coordinator-fqdn>/webhooks/slack
+    bot_events:
+      - message.channels
+      - message.groups
+      - reaction_added
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

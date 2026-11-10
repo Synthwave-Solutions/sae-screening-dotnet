@@ -20,6 +20,7 @@ FIELDS = {
     "company_registration": "2020/000001/07", "sales_rep": "101", "engineering_rep": "102", "env_rep": "103",
     "property": "Portion 12 of farm Example 345", "servitudes": "none known",
     "infrastructure": "carport", "building_age": "2015",
+    "contract_type": "PPA", "project_description": "1 MW ground-mount PV for an agricultural packhouse",
 }
 
 

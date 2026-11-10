@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from connectors import monday, sharepoint
+from connectors import kyc, monday, sharepoint, slack
 from specialists.spatial.runner import load_catalogue
 
 app = FastAPI(title="SAE Screening Connectors")
@@ -111,3 +111,60 @@ def spatial_run(body: SpatialIn) -> dict:
     findings = run_model_qgis(body.site_geojson, body.screening_type, catalogue, LAYERS_CACHE)
     return {"status": "done", "catalogue_version": catalogue["version"], "findings": findings,
             "source": f"Spatial model over {LAYERS_PATH}", "for_gabby": [f for f in findings if f["needs_human"]]}
+
+
+# ---- Slack: the EXCO channel (CK-D08) ------------------------------------------------------------------
+class FlagIn(BaseModel):
+    text: str
+    screening_id: str
+
+
+class ReplyIn(BaseModel):
+    text: str
+
+
+@app.post("/slack/flags")
+def slack_flag(body: FlagIn) -> dict:
+    return slack.post_flag(body.text, body.screening_id)
+
+
+@app.post("/slack/threads/{ts}/replies")
+def slack_reply(ts: str, body: ReplyIn) -> dict:
+    return {"ts": slack.reply(ts, body.text)}
+
+
+@app.post("/slack/threads/{ts}/files")
+async def slack_file(ts: str, filename: str, request: Request, comment: str = "") -> dict:
+    slack.upload_file(ts, filename, await request.body(), comment)
+    return {"ok": True}
+
+
+@app.get("/slack/threads/{ts}/replies")
+def slack_replies(ts: str) -> dict:
+    return {"messages": slack.thread_replies(ts)}
+
+
+@app.get("/slack/threads/{ts}/screening")
+def slack_screening(ts: str) -> dict:
+    return {"screening_id": slack.screening_for_thread(ts)}
+
+
+@app.get("/slack/users/{user_id}")
+def slack_user(user_id: str) -> dict:
+    return {"name": slack.user_name(user_id)}
+
+
+# ---- SearchWorks (CK-D05, CK-D17) ------------------------------------------------------------------------
+@app.get("/kyc/searchworks/report")
+def searchworks_report(name: str, registration: str = "") -> Response:
+    got = kyc.fetch_report(name, registration or None)
+    if got is None:
+        raise HTTPException(404, "no report (SearchWorks API not configured or no match)")
+    filename, content = got
+    return Response(content, media_type="application/pdf", headers={"x-filename": filename})
+
+
+# ---- Monday: the board, for monitoring and the EXCO polling fallback ------------------------------------
+@app.get("/monday/items")
+def board_items() -> dict:
+    return {"items": monday.list_items(BOARD_ID)}

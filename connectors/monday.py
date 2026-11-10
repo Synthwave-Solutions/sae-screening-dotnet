@@ -95,3 +95,18 @@ def set_link(board_id: str, item_id: str, column: str, url: str, text: str) -> N
         "{ change_column_value(board_id: $board, item_id: $item, column_id: $col, value: $val) { id } }",
         {"board": board_id, "item": item_id, "col": column, "val": json.dumps({"url": url, "text": text})},
     )
+
+
+def list_items(board_id: str, limit: int = 500) -> list[dict]:
+    """Every item on the board with its fields (monitoring and the EXCO polling fallback)."""
+    out, cursor = [], None
+    query = ("query ($board: [ID!], $cursor: String) { boards(ids: $board) { items_page(limit: 100, cursor: $cursor) "
+             "{ cursor items { id name column_values { id text value } } } } }")
+    while True:
+        page = gql(query, {"board": [board_id], "cursor": cursor})["boards"][0]["items_page"]
+        for item in page["items"]:
+            out.append({"id": item["id"], "name": item["name"],
+                        "fields": {cv["id"]: _field(cv) for cv in item["column_values"]}})
+        cursor = page.get("cursor")
+        if not cursor or len(out) >= limit:
+            return out

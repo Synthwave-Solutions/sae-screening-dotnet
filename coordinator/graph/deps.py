@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from coordinator.audit import AuditSink, StdoutSink
 from coordinator.clients.connectors import Connectors
 from coordinator.config import Settings, get_settings
-from specialists.compliance.agent import KycProvider, NoKycHits
+from specialists.compliance.agent import KycProvider
 
 
 def _default_specialists() -> dict[str, Callable[[dict], dict]]:
@@ -21,5 +21,5 @@ class Deps:
     connectors: Connectors
     settings: Settings = field(default_factory=get_settings)
     audit: AuditSink = field(default_factory=StdoutSink)
-    kyc: KycProvider = field(default_factory=NoKycHits)
+    kyc: KycProvider | None = None  # None: the SearchWorks report route (service.ReportKyc). Tests inject one.
     specialists: dict[str, Callable[[dict], dict]] = field(default_factory=_default_specialists)

@@ -8,7 +8,12 @@ from coordinator.audit import audited
 from coordinator.graph import edges
 from coordinator.graph.deps import Deps
 from coordinator.graph.nodes.assign import assign
-from coordinator.graph.nodes.compliance_first import close_not_compliant, compliance_first, xco_decision
+from coordinator.graph.nodes.compliance_first import (
+    close_not_compliant,
+    compliance_first,
+    record_decision,
+    xco_decision,
+)
 from coordinator.graph.nodes.compose import compose
 from coordinator.graph.nodes.delegate import delegate
 from coordinator.graph.nodes.deliver import deliver
@@ -33,6 +38,7 @@ def _nodes() -> dict:
         "plan_approval": plan_approval,
         "compliance_first": compliance_first,
         "xco_decision": xco_decision,
+        "record_decision": record_decision,
         "close_not_compliant": close_not_compliant,
         "delegate": delegate,
         "compose": compose,
@@ -69,7 +75,8 @@ def build_graph(deps: Deps, checkpointer=None):
     g.add_edge("request_approval", "plan_approval")
     g.add_conditional_edges("plan_approval", edges.after_plan_approval, ["compliance_first", "plan"])
     g.add_conditional_edges("compliance_first", edges.after_compliance, ["xco_decision", "delegate"])
-    g.add_conditional_edges("xco_decision", edges.after_xco, ["delegate", "close_not_compliant"])
+    g.add_edge("xco_decision", "record_decision")
+    g.add_conditional_edges("record_decision", edges.after_record, ["delegate", "close_not_compliant"])
     g.add_edge("close_not_compliant", END)
     g.add_edge("delegate", "compose")
     g.add_edge("compose", "deliver")

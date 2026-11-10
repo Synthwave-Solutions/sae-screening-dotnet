@@ -68,9 +68,14 @@ def compose(state: dict, results: dict) -> dict:
     doc.add_heading(SECTIONS[2], level=1)
     comp = state.get("compliance", {})
     doc.add_paragraph(f"Result: {comp.get('status', 'not run')}. Lists: {comp.get('list_versions', {})}.")
-    if comp.get("findings"):
-        _table(doc, ["Severity", "Kind", "Entity", "Detail", "Source"],
-               [[x["severity"], x["kind"], x["entity"], x["detail"], x["source"]] for x in comp["findings"]])
+    if comp.get("issue"):
+        doc.add_paragraph(f"Issue raised to EXCO: {comp['issue']}")
+    if state.get("xco_decision"):
+        d = state.get("xco_detail", {})
+        doc.add_paragraph(f"EXCO decision: {state['xco_decision'].replace('_', ' ')}, by {d.get('by', '')} "
+                          f"on {d.get('at', '')}. Grounds: {d.get('grounds') or 'none given'}.")
+    # CK-D07, CK-D16: the KYC details stay in the separate check document, linked here.
+    doc.add_paragraph(f"Full findings: Compliance and KYC check (annex), {comp.get('doc_url', 'not available')}.")
 
     doc.add_heading(SECTIONS[3], level=1)
     sp = results.get("spatial", {})

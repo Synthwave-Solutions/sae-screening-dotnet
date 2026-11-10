@@ -124,3 +124,110 @@ def test_full_run_with_layers_flags_the_wetland_for_gabby(make, fields):
     assert state["outcome"] == "conditional"
     assert any("Wetlands" in r for r in state["outcome_reasons"])
     assert "The decision is yours" in fake.comments[-1]["body"]
+
+
+# ---- session 3: Compliance & KYC with the EXCO Slack channel ------------------------------------------
+def _flagged_run(make, fields, **kw):
+    graph, fake, _ = make(fields | {"company_name": "Highveld Brewery", "activity": "large brewery"}, **kw)
+    start(graph)
+    graph.invoke(Command(resume={"approved": True}), CFG)
+    return graph, fake
+
+
+def test_flag_goes_to_monday_and_the_exco_channel_with_the_document(make, fields, monkeypatch):
+    from coordinator.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "xco_escalation_user_id", "555")
+    graph, fake = _flagged_run(make, fields)
+    assert waiting(graph) == "xco_decision" and fake.lanes["1"] == lanes.FLAGGED
+    flag_note = next(c for c in fake.comments if "FLAG" in c["body"])
+    assert flag_note["mentions"] == ["555"]
+    post = next(m for m in fake.slack if m["kind"] == "flag")
+    assert "*Contract:* PPA" in post["text"] and "packhouse" in post["text"] and "Highveld Brewery" in post["text"]
+    assert any(m["kind"] == "file" and m["filename"] == "Compliance and KYC check.docx" for m in fake.slack)
+    state = graph.get_state(CFG).values
+    assert "findings" not in state["compliance"] and state["compliance"]["slack"]["ts"] == post["ts"]
+    assert fake.links["1"]["compliance_check"]["url"].endswith("04 Compliance/Compliance and KYC check.docx")
+
+
+def test_exco_okay_in_slack_is_logged_with_grounds_and_the_run_continues(make, fields):
+    import io
+
+    from docx import Document
+
+    graph, fake = _flagged_run(make, fields)
+    graph.invoke(Command(resume={"decision": "exception", "by": "EXCO member", "at": "2026-11-10T15:00",
+                                 "grounds": "Go ahead: the brewery is a tenant, not the client", "channel": "slack"}), CFG)
+    assert fake.lanes["1"] == lanes.DONE
+    log = next(c["body"] for c in fake.comments if c["body"].startswith("EXCO decision"))
+    assert "exception granted, by EXCO member" in log and "tenant, not the client" in log
+    assert any(m["kind"] == "reply" and "continues" in m["text"] for m in fake.slack)
+    doc = fake.files[next(k for k in fake.files if k.endswith("Compliance and KYC check.docx"))]
+    assert Document(io.BytesIO(doc)).tables[-1].rows[1].cells[1].text == "EXCO member"
+
+
+def test_slack_down_falls_back_to_monday(make, fields):
+    graph, fake, _ = make(fields | {"company_name": "Highveld Brewery"})
+
+    def boom(*a, **k):
+        raise RuntimeError("slack down")
+
+    fake.slack_post_flag = boom
+    start(graph)
+    graph.invoke(Command(resume={"approved": True}), CFG)
+    assert waiting(graph) == "xco_decision"
+    assert any("Could not post in the EXCO Slack channel" in c["body"] for c in fake.comments)
+
+
+def test_annexure_a_is_read_from_sharepoint(make, fields, monkeypatch):
+    from coordinator.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "annexure_a_path", "Environmental Screenings/Annexure A.yaml")
+    graph, fake, _ = make(fields)
+    fake.files["Environmental Screenings/Annexure A.yaml"] = (
+        b"name: Annexure A\nversion: '2026-10'\ncriteria:\n  - {id: A3, text: Packhouses, keywords: [packhouse]}\n")
+    start(graph)
+    graph.invoke(Command(resume={"approved": True}), CFG)
+    state = graph.get_state(CFG).values
+    assert state["compliance"]["list_versions"] == {"Annexure A": "2026-10"} and waiting(graph) == "xco_decision"
+
+
+def test_searchworks_report_in_the_folder_is_read(make, fields):
+    graph, fake, _ = make(fields)
+    fake.searchworks["2020/000001/07"] = ("SearchWorks 2020000001.txt", b"Example Agri: sanctions listing found")
+    start(graph)
+    graph.invoke(Command(resume={"approved": True}), CFG)
+    assert waiting(graph) == "xco_decision"
+    assert any(k.endswith("04 Compliance/SearchWorks 2020000001.txt") for k in fake.files)
+
+
+def test_exco_poll_job_resumes_from_the_thread(make, fields):
+    from coordinator.jobs import exco_poll
+
+    graph, fake = _flagged_run(make, fields)
+    ts = graph.get_state(CFG).values["compliance"]["slack"]["ts"]
+    fake.slack_threads[ts] = [{"ts": ts, "bot_id": "B1", "text": "flag"},
+                              {"ts": "1700000100.1", "user": "U_EXCO", "text": "Not compliant, funder excludes it"}]
+
+    def waiting_for(i):
+        return waiting(graph)
+
+    def value(user, text, ts):
+        from coordinator import commands
+        d = commands.parse_exco(text)
+        return {"decision": d, "by": user, "at": ts, "grounds": text, "channel": "slack"} if d else None
+
+    out = exco_poll.run(graph, fake, waiting_for, value,
+                        lambda i, v: graph.invoke(Command(resume=v), CFG), lanes.FLAGGED)
+    assert out["resumed"] == ["1"] and fake.lanes["1"] == lanes.FINISHED_NOT_COMPLIANT
+
+
+def test_monitoring_rechecks_only_opted_in_clients(make, fields):
+    from coordinator.config import get_settings
+    from coordinator.jobs import monitoring
+
+    _, fake, _ = make(fields | {"monitor_client": "yes", "proposal_status": "won", "company_name": "Big Brewery"})
+    fake.items["2"] = {"fields": fields | {"monitor_client": "no"}}
+    out = monitoring.run(fake, get_settings())
+    assert out == {"checked": ["1"], "flagged": ["1"]}
+    assert any(m["kind"] == "flag" and m["text"].startswith("*Monitoring*") for m in fake.slack)

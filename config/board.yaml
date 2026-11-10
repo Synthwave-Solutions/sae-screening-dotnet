@@ -10,12 +10,13 @@ stage_column:
     - Missing information
     - Plan for approval
     - Compliance
-    - Escalated to XCO
+    - Flagged (EXCO decision)
     - Screening
     - Report and fact-check
     - Done
     - Finished (not compliant)
-# Request fields, from Appendix B of the technical plan. id = the column id the agent reads.
+# Request fields, from Appendix B of the technical plan and session 3 (compliance).
+# No ID numbers on the board (POPIA, CK-D15): they go in the check document in SharePoint. id = the column id the agent reads.
 columns:
   - {id: site_id, title: Site ID, type: text}
   - {id: site_name, title: Site name, type: text}
@@ -30,7 +31,14 @@ columns:
   - {id: footprint, title: Size and footprint, type: text}
   - {id: property, title: Property, type: long_text}
   - {id: infrastructure, title: Infrastructure components, type: long_text}
-  - {id: contract_type, title: Type of contract, type: text}
+  - {id: contract_type, title: Type of contract, type: dropdown, labels: [PPA, Outright purchase]}
+  - {id: project_description, title: Project description, type: long_text}
+  - {id: project_type, title: Project type, type: text}
+  - {id: funder, title: Funder, type: text}
+  - {id: private_individual, title: Private individual, type: dropdown, labels: ["yes", "no"]}
+  - {id: monitor_client, title: Monitor this client, type: dropdown, labels: ["yes", "no"]}
+  - {id: proposal_status, title: Proposal status, type: dropdown, labels: [open, won, lost]}
+  - {id: compliance_check, title: Compliance and KYC check, type: link}
   - {id: building_age, title: Ages of buildings, type: text}
   - {id: servitudes, title: Servitudes, type: long_text}
   - {id: infra_heights, title: Heights of infrastructure, type: text}

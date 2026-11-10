@@ -1,5 +1,6 @@
 """Build the plan the rep approves: project summary, compliance approach, spatial model, DFFE yes or no."""
 import io
+from pathlib import Path
 
 from docx import Document
 
@@ -8,10 +9,7 @@ from coordinator.graph.deps import Deps
 from specialists.compliance.agent import load_rules
 from specialists.spatial.runner import load_catalogue
 
-SYSTEM = (
-    "You write the screening plan for Solar Africa Energy's environmental team. Plain English, short. "
-    "State only what the request fields support; mark anything uncertain as 'to confirm'."
-)
+SYSTEM = (Path(__file__).parents[2] / "prompts" / "plan.md").read_text()
 
 
 def plan_sections(state: dict) -> list[tuple[str, str]]:
@@ -22,8 +20,10 @@ def plan_sections(state: dict) -> list[tuple[str, str]]:
     return [
         ("Project summary", (f"{f.get('site_name')} ({f.get('site_id')}), {f.get('screening_type')}, "
                             f"client {f.get('company_name')}, footprint {f.get('footprint')}.")),
-        ("Compliance and KYC", (f"Exclusion check always, KYC if needed, before anything else. Applies to "
-                               f"{' and '.join(rules['apply_to'])}. Rules version {rules['version']}.")),
+        ("Compliance and KYC", (f"Runs first. Exclusion check against Annexure A, and a KYC check (SearchWorks "
+                               f"report and online research) on {' and '.join(rules['apply_to'])}. Contract type: "
+                               f"{f.get('contract_type') or 'to confirm'}. A flag goes to EXCO before anything else "
+                               f"runs. Rules version {rules['version']}.")),
         ("Spatial model", f"Standard model, catalogue version {catalogue['version']}: {layers}."),
         ("DFFE", "Triggered: ground mount, the DFFE screening report is read." if ground
                  else "Not triggered: rooftop screening."),

@@ -1,4 +1,11 @@
-// Secrets: monday-api-key, graph-client-secret. Set by IT, never by the pipeline (ADR-18, ADR-20).
+// Secrets, set by IT, never by the pipeline (ADR-18, ADR-20, CK-D13). Names the code reads:
+//   monday-api-key        Monday service account key, scoped to the screening board
+//   graph-client-secret   app registration with Graph Sites.Selected on the screening site
+//   slack-bot-token       the agent's own Slack app (xoxb-...), see infra/slack-app-manifest.yaml
+//   slack-signing-secret  verifies Slack events on /webhooks/slack
+//   searchworks-api-key   only after SearchWorks signs off on the agent's access (CK-D17)
+//   jobs-token            shared by the scheduled jobs and the coordinator's /jobs endpoints
+// Claude through Microsoft Foundry uses the managed identity: no key.
 param name string
 param location string
 param readerPrincipalId string

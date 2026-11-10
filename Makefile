@@ -1,4 +1,4 @@
-.PHONY: install test lint run-coordinator run-connectors demo board-dry-run
+.PHONY: install test lint run-coordinator run-connectors demo board-dry-run exco-poll monitoring
 
 install:
 	uv sync --all-groups
@@ -20,3 +20,9 @@ demo:
 
 board-dry-run:
 	uv run python -m scripts.setup_monday_board --dry-run
+
+exco-poll:
+	curl -fsS -X POST -H "Authorization: Bearer $$JOBS_TOKEN" http://localhost:8000/jobs/exco-poll
+
+monitoring:
+	curl -fsS -X POST -H "Authorization: Bearer $$JOBS_TOKEN" http://localhost:8000/jobs/monitoring

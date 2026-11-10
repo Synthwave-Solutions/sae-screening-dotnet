@@ -24,6 +24,18 @@ class Connectors(Protocol):
     def list_files(self, folder_path: str) -> list[str]: ...
     # Spatial model (PyQGIS runner in the connectors service)
     def run_spatial_model(self, site_geojson: dict, screening_type: str) -> dict: ...
+    # Slack, the EXCO channel (CK-D08)
+    def slack_post_flag(self, text: str, screening_id: str) -> dict: ...
+    """Returns {"channel", "ts", "permalink"}."""
+    def slack_reply(self, thread_ts: str, text: str) -> None: ...
+    def slack_upload(self, thread_ts: str, filename: str, content: bytes, comment: str = "") -> None: ...
+    def slack_replies(self, thread_ts: str) -> list[dict]: ...
+    def slack_screening_for_thread(self, thread_ts: str) -> str | None: ...
+    def slack_user_name(self, user_id: str) -> str: ...
+    # SearchWorks (CK-D05), None until SearchWorks signs off on API access
+    def searchworks_report(self, name: str, registration: str | None) -> tuple[str, bytes] | None: ...
+    # Monday board, for monitoring and the EXCO polling fallback
+    def list_items(self) -> list[dict]: ...
 
 
 class HttpConnectors:
@@ -78,6 +90,44 @@ class HttpConnectors:
         r.raise_for_status()
         return r.content
 
+    def slack_post_flag(self, text, screening_id):
+        return self._post("/slack/flags", {"text": text, "screening_id": screening_id})
+
+    def slack_reply(self, thread_ts, text):
+        self._post(f"/slack/threads/{thread_ts}/replies", {"text": text})
+
+    def slack_upload(self, thread_ts, filename, content, comment=""):
+        r = self._http.post(f"/slack/threads/{thread_ts}/files", params={"filename": filename, "comment": comment},
+                            content=content)
+        r.raise_for_status()
+
+    def slack_replies(self, thread_ts):
+        r = self._http.get(f"/slack/threads/{thread_ts}/replies")
+        r.raise_for_status()
+        return r.json()["messages"]
+
+    def slack_screening_for_thread(self, thread_ts):
+        r = self._http.get(f"/slack/threads/{thread_ts}/screening")
+        r.raise_for_status()
+        return r.json()["screening_id"]
+
+    def slack_user_name(self, user_id):
+        r = self._http.get(f"/slack/users/{user_id}")
+        r.raise_for_status()
+        return r.json()["name"]
+
+    def searchworks_report(self, name, registration):
+        r = self._http.get("/kyc/searchworks/report", params={"name": name, "registration": registration or ""})
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.headers.get("x-filename", "SearchWorks report.pdf"), r.content
+
+    def list_items(self):
+        r = self._http.get("/monday/items")
+        r.raise_for_status()
+        return r.json()["items"]
+
 
 @dataclass
 class FakeConnectors:
@@ -90,6 +140,9 @@ class FakeConnectors:
     files: dict[str, bytes] = field(default_factory=dict)
     layers: dict | None = None  # catalogue layer id -> [(shapely geometry in metres, attrs)]
     catalogue: dict | None = None
+    slack: list[dict] = field(default_factory=list)  # every message posted, flags and thread replies
+    slack_threads: dict[str, list[dict]] = field(default_factory=dict)  # thread ts -> replies from people
+    searchworks: dict[str, tuple[str, bytes]] = field(default_factory=dict)  # registration -> report
 
     def get_item(self, item_id):
         return self.items[item_id]
@@ -126,3 +179,30 @@ class FakeConnectors:
         from specialists.spatial.agent import run_on_geojson
 
         return run_on_geojson(site_geojson, screening_type, self.layers, self.catalogue)
+
+    def slack_post_flag(self, text, screening_id):
+        ts = f"{1700000000 + len(self.slack)}.000100"
+        self.slack.append({"kind": "flag", "ts": ts, "text": text, "screening_id": screening_id})
+        self.slack_threads.setdefault(ts, [])
+        return {"channel": "CEXCO", "ts": ts, "permalink": f"https://slack.local/archives/CEXCO/p{ts.replace('.', '')}"}
+
+    def slack_reply(self, thread_ts, text):
+        self.slack.append({"kind": "reply", "thread_ts": thread_ts, "text": text})
+
+    def slack_upload(self, thread_ts, filename, content, comment=""):
+        self.slack.append({"kind": "file", "thread_ts": thread_ts, "filename": filename, "size": len(content)})
+
+    def slack_replies(self, thread_ts):
+        return list(self.slack_threads.get(thread_ts, []))
+
+    def slack_screening_for_thread(self, thread_ts):
+        return next((m["screening_id"] for m in self.slack if m.get("kind") == "flag" and m["ts"] == thread_ts), None)
+
+    def slack_user_name(self, user_id):
+        return {"U_EXCO": "EXCO member"}.get(user_id, user_id)
+
+    def searchworks_report(self, name, registration):
+        return self.searchworks.get(registration or name)
+
+    def list_items(self):
+        return [{"id": k, "name": v.get("name", k), "fields": v["fields"]} for k, v in self.items.items()]
