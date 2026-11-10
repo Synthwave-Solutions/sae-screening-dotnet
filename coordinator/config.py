@@ -32,7 +32,8 @@ class Settings(BaseSettings):
 
     # Compliance & KYC (session 3)
     annexure_a_path: str = ""  # SharePoint path of Annexure A, e.g. "Environmental Screenings/Annexure A.docx"
-    web_research_enabled: bool = True  # online research for KYC (CK-D05); needs the model
+    web_research_enabled: bool = True  # supplementary online research (ADR-47); needs the model
+    research_backend: str = "tavily"  # tavily (tools, any provider) | foundry (Claude's web search) | off
     slack_signing_secret: str = ""  # verifies Slack events (Key Vault: slack-signing-secret)
     slack_exco_channel_id: str = ""  # the existing EXCO channel
     exco_approver_slack_ids: str = ""  # comma separated; empty = anyone in the channel may give the okay

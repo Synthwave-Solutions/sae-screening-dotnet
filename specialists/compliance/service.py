@@ -14,11 +14,44 @@ from specialists.compliance.searchworks import KycHit, read_report
 log = logging.getLogger(__name__)
 
 
-def _model():
+TOOLS_HINT = ("\n\nTools: web_search and web_extract for the web; sharepoint_search and sharepoint_read for Solar "
+              "Africa's own documents (Annexure A, supplementary exclusion criteria such as the IFC list, method notes); "
+              "searchworks_company_lookup to confirm a registration number.")
+
+
+def _sources(log: list[dict]) -> list[dict]:
+    import json
+
+    out = []
+    for call in log:
+        if call["tool"] == "web_search":
+            try:
+                out += [{"url": r["url"], "title": r.get("title", "")} for r in json.loads(call["output"])]
+            except (ValueError, TypeError, KeyError):
+                continue
+        elif call["tool"] == "web_extract":
+            out += [{"url": u, "title": ""} for u in call["input"].get("urls", [])]
+        elif call["tool"] == "sharepoint_read":
+            out.append({"url": f"sharepoint:{call['input'].get('path', '')}", "title": "SharePoint"})
+    return out
+
+
+def _model(connectors=None, settings=None):
     if not llm.is_configured():
         return None, None, None
     sys = system_prompt()
-    research = (lambda prompt, n: llm.research(sys, prompt, n)) if llm.supports_research() else None
+    backend = getattr(settings, "research_backend", "tavily") if settings else "off"
+    research = None
+    if backend == "tavily" and connectors is not None:
+        from coordinator.tools import research_tools
+
+        def research(prompt, n):
+            text, log = llm.run_tools(sys, prompt + TOOLS_HINT, research_tools(connectors, searchworks=True),
+                                      max_turns=max(4, n + 2))
+            return text, _sources(log)
+    elif backend == "foundry" and llm.supports_research():
+        def research(prompt, n):
+            return llm.research(sys, prompt, n)
     return (lambda prompt, out: llm.parse(sys, prompt, out),
             lambda prompt: llm.complete(sys, prompt),
             research)
@@ -50,12 +83,13 @@ class ReportKyc:
         names = [n for n in self._c.list_files(self._folder) if n.lower().endswith(".pdf")]
         reports = [(n, self._c.read_file(self._folder, n)) for n in names if "searchworks" in n.lower()] or \
                   [(n, self._c.read_file(self._folder, n)) for n in names]
-        if not reports:
+        if not reports:  # the SearchWorks API, once configured: the KYC report and the compliance screening
             for e in self._entities:
-                got = self._c.searchworks_report(e.name, e.registration)
-                if got:
-                    self._c.upload_file(self._folder, got[0], got[1])
-                    reports.append(got)
+                for got in (self._c.searchworks_report(e.name, e.registration),
+                            self._c.searchworks("compliance_screening", e.name, e.registration)):
+                    if got:
+                        self._c.upload_file(self._folder, got[0], got[1])
+                        reports.append(got)
         self.sources = [n for n, _ in reports]
         return [h for name, content in reports for h in read_report(content, name, self._entities, self._parse)]
 
@@ -83,8 +117,10 @@ def research_activities(research_fn, entity, annex, rules, project) -> str:
 def run_check(connectors, settings, fields: dict, folder_path: str, extra_kyc=None) -> tuple[dict, str]:
     """Run both checks and save the document. Returns (full result, document url)."""
     rules = agent.load_rules()
-    parse, write, research_fn = _model()
+    parse, write, research_fn = _model(connectors, settings)
     entities = agent.entities_from_fields(fields)
+    if any(e.private_individual for e in entities):
+        research_fn = None  # POPIA: a private individual is not researched online (ADR-40)
     folder = f"{folder_path}/{document.FOLDER}"
     kyc = extra_kyc or ReportKyc(connectors, folder, entities, parse)
     research = None

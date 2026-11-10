@@ -36,6 +36,12 @@ class Connectors(Protocol):
     def searchworks_report(self, name: str, registration: str | None) -> tuple[str, bytes] | None: ...
     # Monday board, for monitoring and the EXCO polling fallback
     def list_items(self) -> list[dict]: ...
+    # Research tools for the agents
+    def web_search(self, query: str, max_results: int = 8, topic: str = "general", **kw) -> list[dict]: ...
+    def web_extract(self, urls: list[str], query: str | None = None) -> list[dict]: ...
+    def sharepoint_search(self, query: str, limit: int = 20) -> list[dict]: ...
+    def sharepoint_read_text(self, path: str) -> str: ...
+    def searchworks(self, search: str, name: str, registration: str | None = None) -> tuple[str, bytes] | None: ...
 
 
 class HttpConnectors:
@@ -128,6 +134,29 @@ class HttpConnectors:
         r.raise_for_status()
         return r.json()["items"]
 
+    def web_search(self, query, max_results=8, topic="general", **kw):
+        return self._post("/research/search", {"query": query, "max_results": max_results, "topic": topic, **kw})["results"]
+
+    def web_extract(self, urls, query=None):
+        return self._post("/research/extract", {"urls": urls, "query": query})["results"]
+
+    def sharepoint_search(self, query, limit=20):
+        r = self._http.get("/sharepoint/search", params={"q": query, "limit": limit})
+        r.raise_for_status()
+        return r.json()["results"]
+
+    def sharepoint_read_text(self, path):
+        r = self._http.get("/sharepoint/text", params={"path": path})
+        r.raise_for_status()
+        return r.json()["text"]
+
+    def searchworks(self, search, name, registration=None):
+        r = self._http.get(f"/kyc/searchworks/{search}", params={"name": name, "registration": registration or ""})
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return r.headers.get("x-filename", f"SearchWorks {search}"), r.content
+
 
 @dataclass
 class FakeConnectors:
@@ -142,7 +171,9 @@ class FakeConnectors:
     catalogue: dict | None = None
     slack: list[dict] = field(default_factory=list)  # every message posted, flags and thread replies
     slack_threads: dict[str, list[dict]] = field(default_factory=dict)  # thread ts -> replies from people
-    searchworks: dict[str, tuple[str, bytes]] = field(default_factory=dict)  # registration -> report
+    searchworks_reports: dict[str, tuple[str, bytes]] = field(default_factory=dict)  # registration -> report
+    web: dict[str, list[dict]] = field(default_factory=dict)  # query keyword -> results (tests)
+    web_pages: dict[str, str] = field(default_factory=dict)  # url -> content
 
     def get_item(self, item_id):
         return self.items[item_id]
@@ -202,7 +233,28 @@ class FakeConnectors:
         return {"U_EXCO": "EXCO member"}.get(user_id, user_id)
 
     def searchworks_report(self, name, registration):
-        return self.searchworks.get(registration or name)
+        return self.searchworks_reports.get(registration or name)
+
+    def searchworks(self, search, name, registration=None):
+        return self.searchworks_reports.get(f"{search}:{registration or name}") or (
+            self.searchworks_reports.get(registration or name) if search == "company_report" else None)
+
+    def web_search(self, query, max_results=8, topic="general", **kw):
+        q = query.lower()
+        return [r for key, rs in self.web.items() if key.lower() in q for r in rs][:max_results]
+
+    def web_extract(self, urls, query=None):
+        return [{"url": u, "content": self.web_pages.get(u, "")} for u in urls]
+
+    def sharepoint_search(self, query, limit=20):
+        q = query.lower()
+        return [{"path": k, "name": k.rsplit("/", 1)[-1]} for k in self.files
+                if q in k.lower() or q in self.files[k][:5000].decode("utf-8", "ignore").lower()][:limit]
+
+    def sharepoint_read_text(self, path):
+        from connectors.textract import to_text
+
+        return to_text(self.files[path], path.rsplit("/", 1)[-1])
 
     def list_items(self):
         return [{"id": k, "name": v.get("name", k), "fields": v["fields"]} for k, v in self.items.items()]

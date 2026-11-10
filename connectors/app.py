@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from connectors import kyc, monday, sharepoint, slack
+from connectors import kyc, monday, sharepoint, slack, tavily
 from specialists.spatial.runner import load_catalogue
 
 app = FastAPI(title="SAE Screening Connectors")
@@ -172,3 +172,58 @@ def searchworks_report(name: str, registration: str = "") -> Response:
 @app.get("/monday/items")
 def board_items() -> dict:
     return {"items": monday.list_items(BOARD_ID)}
+
+
+# ---- Research tools for the agents: Tavily, SharePoint search and read, SearchWorks lookups ---------------
+class SearchIn(BaseModel):
+    query: str
+    max_results: int = 8
+    topic: str = "general"
+    include_domains: list[str] = []
+    exclude_domains: list[str] = []
+    time_range: str | None = None
+
+
+class ExtractIn(BaseModel):
+    urls: list[str]
+    query: str | None = None
+
+
+@app.post("/research/search")
+def research_search(body: SearchIn) -> dict:
+    if not tavily.configured():
+        raise HTTPException(503, "Tavily is not configured")
+    return {"results": tavily.search(body.query, body.max_results, body.topic, body.include_domains or None,
+                                     body.exclude_domains or None, body.time_range)}
+
+
+@app.post("/research/extract")
+def research_extract(body: ExtractIn) -> dict:
+    if not tavily.configured():
+        raise HTTPException(503, "Tavily is not configured")
+    return {"results": tavily.extract(body.urls, body.query)}
+
+
+@app.get("/sharepoint/search")
+def sharepoint_search(q: str, limit: int = 20) -> dict:
+    return {"results": sharepoint.search(q, limit)}
+
+
+@app.get("/sharepoint/text")
+def sharepoint_text(path: str) -> dict:
+    try:
+        return {"path": path, "text": sharepoint.read_text(path)}
+    except PermissionError as exc:
+        raise HTTPException(403, str(exc)) from exc
+
+
+@app.get("/kyc/searchworks/{search}")
+def searchworks_search(search: str, name: str = "", registration: str = "") -> Response:
+    if search not in kyc.config()["searches"]:
+        raise HTTPException(404, f"unknown SearchWorks search {search}")
+    got = kyc.call(search, name, registration or None)
+    if got is None:
+        raise HTTPException(404, "no result (SearchWorks not configured or no match)")
+    filename, content = got
+    kind = "application/pdf" if filename.endswith(".pdf") else "application/json"
+    return Response(content, media_type=kind, headers={"x-filename": filename})

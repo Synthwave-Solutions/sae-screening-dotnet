@@ -57,3 +57,11 @@ Captured live on the design board. CK numbers are the board's; ADR numbers conti
 | ADR-53 | Layers change over time: the first version is programmed, a settings screen comes later | accepted | The catalogue is the single place to change; Gabby's QGIS model export is an option to compare |
 | ADR-54 | EXCO decides only in the thread under the agent's message; it may take days; the agent reads nothing else | accepted | A short user guide for EXCO: answer in the thread, not as a new message |
 | ADR-55 | The first phase is a gateway: the agent takes on part of the work (about 60%) and the rest stays human, then add on | accepted | Must-haves first, as in the design board priorities |
+
+## Research tools (after session 3)
+
+| ADR | Decision | Status | Consequence |
+|---|---|---|---|
+| ADR-56 | Web research through Tavily, as tools the agent calls (web_search, web_extract), for any model provider | proposed | Tavily is outside the tenant: queries carry company names and activities, never personal data (redacted, and no online research on private individuals). Governance review with Annelize before it goes live |
+| ADR-57 | The agents can search and read Solar Africa's SharePoint, limited to the screenings and named knowledge folders | accepted | `SHAREPOINT_RESEARCH_PATHS`; Annexure A, the IFC criteria and method notes become usable context |
+| ADR-58 | SearchWorks integrated through configured searches (KYC report, compliance screening, company lookup) | proposed | Paths and auth from SearchWorks' documentation into `config/searchworks.yaml`; nothing runs before their sign-off |

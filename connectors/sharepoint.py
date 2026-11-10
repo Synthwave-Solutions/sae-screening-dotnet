@@ -97,3 +97,44 @@ def download_folder(folder_path: str, dest, recursive: bool = True) -> int:
                 count += 1
         url = body.get("@odata.nextLink")
     return count
+
+
+def research_roots() -> list[str]:
+    """Folders the agents may search and read (least privilege inside the site): the screenings, and the
+    knowledge folders (Annexure A, IFC criteria, the screening method), comma separated."""
+    roots = os.getenv("SHAREPOINT_RESEARCH_PATHS") or _base_path()
+    return [r.strip().strip("/") for r in roots.split(",") if r.strip()]
+
+
+def _allowed(path: str) -> bool:
+    p = path.strip("/")
+    return any(p == r or p.startswith(r + "/") for r in research_roots())
+
+
+def search(query: str, limit: int = 20) -> list[dict]:
+    """Search file names and content in the site's document library, within the research roots."""
+    q = query.replace("'", "''")
+    url = f"{GRAPH}/sites/{os.environ['SHAREPOINT_SITE_ID']}/drive/root/search(q='{quote(q)}')"
+    r = httpx.get(url, headers=_headers(), timeout=30, params={"$top": 50})
+    r.raise_for_status()
+    out = []
+    for item in r.json().get("value", []):
+        if "file" not in item:
+            continue
+        parent = item.get("parentReference", {}).get("path", "").split("root:", 1)[-1].strip("/")
+        path = f"{parent}/{item['name']}".strip("/")
+        if _allowed(path):
+            out.append({"path": path, "name": item["name"], "url": item.get("webUrl"),
+                        "modified": item.get("lastModifiedDateTime")})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def read_text(path: str) -> str:
+    if not _allowed(path):
+        raise PermissionError(f"{path} is outside the folders the agents may read")
+    from connectors.textract import to_text
+
+    folder, _, name = path.strip("/").rpartition("/")
+    return to_text(read_file(folder, name), name)

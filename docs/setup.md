@@ -12,7 +12,9 @@ Everything is in code. What is left is filling in settings and secrets, in this 
 | Slack app from `infra/slack-app-manifest.yaml`, installed, invited to the EXCO channel | Kyle | secrets `slack-bot-token`, `slack-signing-secret`; `slackExcoChannelId` |
 | Claude Sonnet 5.5 in Microsoft Foundry: a region that offers it (US or Sweden Central) and a subscription that allows it; or an Azure OpenAI deployment as the fallback (`LLM_PROVIDER=azure_openai`) | Kyle | `foundryResource`, or `AZURE_OPENAI_*` |
 | A random jobs token (`openssl rand -hex 32`) | whoever deploys | secret `jobs-token` |
-| SearchWorks API access, after SearchWorks signs off (ADR-42) | SearchWorks contact | `searchworksApiUrl`; secret `searchworks-api-key` |
+| SearchWorks API access, after SearchWorks signs off (ADR-42); paths and auth from their documentation into `config/searchworks.yaml` | SearchWorks contact, Kyle | `searchworksApiUrl`; secret `searchworks-api-key` |
+| Tavily API key for web research, after the governance review (ADR-56) | Kyle, Annelize | secret `tavily-api-key` |
+| The SharePoint knowledge folders the agents may read (Annexure A, IFC criteria, method notes) | Gabby | `sharepointResearchPaths` |
 
 ## 2. Deploy
 

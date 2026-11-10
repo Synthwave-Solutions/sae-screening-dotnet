@@ -29,4 +29,8 @@ param slackExcoChannelId = ''                  // channel id, e.g. C0123456789
 param excoApproverSlackIds = ''                // comma separated Slack user ids; empty = anyone in the channel
 
 // SearchWorks, only after sign-off (CK-D17)
-param searchworksApiUrl = ''
+param searchworksApiUrl = ''                   // paths and auth: config/searchworks.yaml
+
+// Research tools
+param researchBackend = 'tavily'               // tavily | foundry | off (ADR-56)
+param sharepointResearchPaths = 'Environmental Screenings'  // plus the knowledge folders, comma separated

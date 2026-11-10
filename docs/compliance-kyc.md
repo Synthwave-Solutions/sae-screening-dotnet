@@ -45,6 +45,9 @@ approved plan
 | `specialists/compliance/privacy.py` | Redacts ID numbers, emails and phone numbers from anything that leaves the document |
 | `specialists/compliance/service.py` | Wires the agent to SharePoint, SearchWorks and the model |
 | `connectors/slack.py` | Slack Web API, request signing, thread lookup through message metadata |
+| `coordinator/tools.py` | The agent's tools: web_search and web_extract (Tavily), sharepoint_search and sharepoint_read, searchworks_company_lookup |
+| `coordinator/llm.py` `run_tools` | The tool-use loop, for Claude and for the Azure OpenAI fallback |
+| `connectors/tavily.py`, `connectors/kyc.py`, `config/searchworks.yaml` | Tavily; SearchWorks searches (report, compliance screening, company lookup) |
 | `coordinator/jobs/` | EXCO polling fallback, monitoring, SearchWorks alerts |
 | `infra/slack-app-manifest.yaml` | The agent's Slack app |
 

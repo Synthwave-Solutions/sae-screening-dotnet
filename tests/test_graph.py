@@ -194,7 +194,7 @@ def test_annexure_a_is_read_from_sharepoint(make, fields, monkeypatch):
 
 def test_searchworks_report_in_the_folder_is_read(make, fields):
     graph, fake, _ = make(fields)
-    fake.searchworks["2020/000001/07"] = ("SearchWorks 2020000001.txt", b"Example Agri: sanctions listing found")
+    fake.searchworks_reports["2020/000001/07"] = ("SearchWorks 2020000001.txt", b"Example Agri: sanctions listing found")
     start(graph)
     graph.invoke(Command(resume={"approved": True}), CFG)
     assert waiting(graph) == "xco_decision"

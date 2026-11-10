@@ -31,7 +31,9 @@ param slackExcoChannelId string = ''
 param excoApproverSlackIds string = ''
 param webResearchEnabled bool = true
 param searchworksApiUrl string = ''
-param searchworksReportPath string = '/company/report'
+param searchworksClientId string = ''
+param researchBackend string = 'tavily'
+param sharepointResearchPaths string = 'Environmental Screenings'
 param excoPollCron string = '*/10 * * * *'
 param monitoringCron string = '0 6 * * 1'
 
@@ -54,7 +56,10 @@ var settings = [
   { name: 'EXCO_APPROVER_SLACK_IDS', value: excoApproverSlackIds }
   { name: 'WEB_RESEARCH_ENABLED', value: string(webResearchEnabled) }
   { name: 'SEARCHWORKS_API_URL', value: searchworksApiUrl }
-  { name: 'SEARCHWORKS_REPORT_PATH', value: searchworksReportPath }
+  { name: 'SEARCHWORKS_CLIENT_ID', value: searchworksClientId }
+  { name: 'RESEARCH_BACKEND', value: researchBackend }
+  { name: 'SHAREPOINT_RESEARCH_PATHS', value: sharepointResearchPaths }
+  { name: 'TAVILY_ENABLED', value: string(researchBackend == 'tavily') }
 ]
 
 var name = '${prefix}-${env}'

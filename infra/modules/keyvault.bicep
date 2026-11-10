@@ -5,6 +5,7 @@
 //   slack-bot-token       the agent's own Slack app (xoxb-...), see infra/slack-app-manifest.yaml
 //   slack-signing-secret  verifies Slack events on /webhooks/slack
 //   searchworks-api-key   only after SearchWorks signs off on the agent's access (CK-D17)
+//   tavily-api-key        web research (Tavily), if the governance review approves it (ADR-56)
 //   jobs-token            shared by the scheduled jobs and the coordinator's /jobs endpoints
 // Claude through Microsoft Foundry uses the managed identity: no key.
 param name string

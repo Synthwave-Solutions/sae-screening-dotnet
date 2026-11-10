@@ -136,3 +136,57 @@ def research(system: str, user: str, max_uses: int = 8, max_tokens: int = 16000)
             return _text(response), sources
         messages.append({"role": "assistant", "content": response.content})
     return _text(response), sources
+
+
+def run_tools(system: str, user: str, tools: list, max_turns: int = 12, max_tokens: int = 16000) -> tuple[str, list[dict]]:
+    """An agent loop with client tools (coordinator.tools.Tool): the model calls them, we run them, until it
+    answers. Works for both providers. Returns the final text and a log of every call (name, input, output)."""
+    s = get_settings()
+    by_name = {t.name: t for t in tools}
+    log: list[dict] = []
+
+    def run(name: str, args: dict) -> str:
+        tool = by_name.get(name)
+        out = tool.call(args) if tool else f"unknown tool {name}"
+        log.append({"tool": name, "input": args, "output": out[:4000]})
+        return out
+
+    if _is_openai():
+        import json
+
+        client = _openai()
+        spec = [{"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.schema}}
+                for t in tools]
+        messages: list[dict] = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        for _ in range(max_turns):
+            msg = client.chat.completions.create(model=s.azure_openai_deployment, max_completion_tokens=max_tokens,
+                                                 messages=messages, tools=spec).choices[0].message
+            if not msg.tool_calls:
+                return msg.content or "", log
+            messages.append({"role": "assistant", "content": msg.content or "", "tool_calls": [
+                {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}}
+                for c in msg.tool_calls]})
+            for c in msg.tool_calls:
+                try:
+                    args = json.loads(c.function.arguments or "{}")
+                except ValueError:
+                    args = {}
+                messages.append({"role": "tool", "tool_call_id": c.id, "content": run(c.function.name, args)})
+        return "", log
+
+    spec = [{"name": t.name, "description": t.description, "input_schema": t.schema} for t in tools]
+    messages = [{"role": "user", "content": user}]
+    for _ in range(max_turns):
+        response = get_client().messages.create(model=s.foundry_model, max_tokens=max_tokens, system=system,
+                                                tools=spec, output_config={"effort": s.foundry_effort}, messages=messages)
+        _check(response)
+        if response.stop_reason == "pause_turn":
+            messages.append({"role": "assistant", "content": response.content})
+            continue
+        calls = [b for b in response.content if b.type == "tool_use"]
+        if response.stop_reason != "tool_use" or not calls:
+            return _text(response), log
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": b.id, "content": run(b.name, dict(b.input))} for b in calls]})
+    return "", log
