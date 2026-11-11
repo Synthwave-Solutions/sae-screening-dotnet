@@ -1,0 +1,7 @@
+bin/
+obj/
+checkpoints/
+*.user
+.vs/
+TestResults/
+.monday-token.json

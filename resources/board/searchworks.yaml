@@ -1,0 +1,29 @@
+# SearchWorks API (CK-D05, ADR-47): SearchWorks is the KYC check.
+# SearchWorks documents its API behind a login (directly, or on Standard Bank's OneHub marketplace), so the
+# paths and fields below are placeholders to fill in from that documentation [confirm with SearchWorks].
+# Nothing is called until SEARCHWORKS_API_URL is set, which happens only after SearchWorks signs off on the
+# agent's access (ADR-42). The key lives in Key Vault as searchworks-api-key.
+auth:
+  type: header            # header | bearer | oauth_client_credentials
+  header: x-api-key       # for type header [confirm]
+  token_url: null         # for oauth_client_credentials [confirm]
+  scope: null
+searches:
+  # The KYC report for a company: what the team downloads as a PDF today.
+  company_report:
+    method: POST
+    path: /company/kyc-report                  # [confirm]
+    body: {registrationNumber: "{registration}", companyName: "{name}"}
+    returns: pdf                               # pdf | json
+  # Compliance screening: sanctions, PEP, adverse news, criminal checks.
+  compliance_screening:
+    method: POST
+    path: /compliance/screening                # [confirm]
+    body: {entityName: "{name}", registrationNumber: "{registration}", entityType: company}
+    returns: json
+  # Company lookup by name: finds the registration number (CIPC).
+  company_lookup:
+    method: GET
+    path: /cipc/company-search                 # [confirm]
+    params: {name: "{name}"}
+    returns: json

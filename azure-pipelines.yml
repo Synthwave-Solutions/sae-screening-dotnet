@@ -1,0 +1,19 @@
+# Azure DevOps: test, build the image to ACR, roll out the container app. Infrastructure itself is Terraform (ADR-46).
+trigger: [main]
+pool: { vmImage: ubuntu-latest }
+variables:
+  acr: '<registry>.azurecr.io'
+  image: 'sae-screening'
+steps:
+  - task: UseDotNet@2
+    inputs: { packageType: sdk, version: 10.0.x }
+  - script: dotnet test Sae.Screening.sln -c Release
+    displayName: Test
+  - task: Docker@2
+    inputs: { command: buildAndPush, repository: $(image), containerRegistry: acr-connection, tags: $(Build.BuildId) }
+  - task: AzureCLI@2
+    inputs:
+      azureSubscription: azure-connection
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: az containerapp update -n <app> -g <rg> --image $(acr)/$(image):$(Build.BuildId)
