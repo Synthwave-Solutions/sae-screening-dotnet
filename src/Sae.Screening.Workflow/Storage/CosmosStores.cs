@@ -13,20 +13,26 @@ namespace Sae.Screening.Workflow.Storage;
 /// </summary>
 public sealed class CosmosCheckpointStore(Container container) : JsonCheckpointStore
 {
-    private sealed record Doc(string id, string sessionId, string checkpointId, string? parentId, DateTimeOffset at, JsonElement value);
+    /// <summary>The checkpoint is stored as raw JSON text: the Cosmos SDK's default (Newtonsoft) serializer would
+    /// otherwise write a System.Text.Json JsonElement as {"ValueKind":1} and lose the content.</summary>
+    public sealed record Doc(string id, string sessionId, string checkpointId, string? parentId, DateTimeOffset at, string value);
+
+    public static Doc ToDoc(string sessionId, string checkpointId, string? parentId, JsonElement value) =>
+        new($"{sessionId}:{checkpointId}", sessionId, checkpointId, parentId, DateTimeOffset.UtcNow, value.GetRawText());
+
+    public static JsonElement FromDoc(Doc d) => JsonDocument.Parse(d.value).RootElement.Clone();
 
     public override async ValueTask<CheckpointInfo> CreateCheckpointAsync(string sessionId, JsonElement value, CheckpointInfo? parent = null)
     {
         var info = new CheckpointInfo(sessionId, Guid.NewGuid().ToString("N"));
-        await container.CreateItemAsync(new Doc($"{sessionId}:{info.CheckpointId}", sessionId, info.CheckpointId, parent?.CheckpointId,
-            DateTimeOffset.UtcNow, value), new PartitionKey(sessionId));
+        await container.CreateItemAsync(ToDoc(sessionId, info.CheckpointId, parent?.CheckpointId, value), new PartitionKey(sessionId));
         return info;
     }
 
     public override async ValueTask<JsonElement> RetrieveCheckpointAsync(string sessionId, CheckpointInfo key)
     {
         var r = await container.ReadItemAsync<Doc>($"{sessionId}:{key.CheckpointId}", new PartitionKey(sessionId));
-        return r.Resource.value;
+        return FromDoc(r.Resource);
     }
 
     public override async ValueTask<IEnumerable<CheckpointInfo>> RetrieveIndexAsync(string sessionId, CheckpointInfo? withParent = null)

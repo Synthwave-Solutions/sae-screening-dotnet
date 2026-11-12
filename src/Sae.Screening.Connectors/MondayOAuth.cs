@@ -34,15 +34,19 @@ public sealed class MondayOAuth(HttpClient http, ScreeningOptions options, ISecr
     public async Task<MondayToken> ExchangeCodeAsync(string code, string redirectUri, CancellationToken ct = default) =>
         await SaveAsync(await PostAsync(new()
         {
-            ["client_id"] = options.MondayClientId, ["client_secret"] = secrets.Get("monday-client-secret"),
-            ["code"] = code, ["redirect_uri"] = redirectUri,
+            ["client_id"] = options.MondayClientId,
+            ["client_secret"] = secrets.Get("monday-client-secret"),
+            ["code"] = code,
+            ["redirect_uri"] = redirectUri,
         }, ct), null, ct);
 
     public async Task<MondayToken> RefreshAsync(MondayToken token, CancellationToken ct = default) =>
         await SaveAsync(await PostAsync(new()
         {
-            ["client_id"] = options.MondayClientId, ["client_secret"] = secrets.Get("monday-client-secret"),
-            ["grant_type"] = "refresh_token", ["refresh_token"] = token.RefreshToken ?? "",
+            ["client_id"] = options.MondayClientId,
+            ["client_secret"] = secrets.Get("monday-client-secret"),
+            ["grant_type"] = "refresh_token",
+            ["refresh_token"] = token.RefreshToken ?? "",
         }, ct), token, ct);
 
     /// <summary>The token for API calls: OAuth when the app is configured, a personal API token as local fallback.</summary>

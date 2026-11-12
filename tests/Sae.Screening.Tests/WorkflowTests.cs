@@ -26,7 +26,7 @@ public class WorkflowTests
         Assert.Contains(w.Fake.Files.Keys, k => k.EndsWith("02 Spatial/Spatial findings.docx"));
         Assert.Contains(w.Fake.Files.Keys, k => k.EndsWith("05 Report/Screening report (draft).docx"));
         Assert.Contains("The decision is yours", w.Fake.Comments.Last().Body);
-        Assert.Contains(w.Fake.Comments, c => c.Body.StartsWith("Compliance and KYC check done: CLEAR"));
+        Assert.Contains(w.Fake.Comments, c => c.Body.Contains("Compliance and KYC check done: CLEAR"));
         Assert.Equal("conditional", (await w.Runner.StatusAsync(World.Item))!.Outcome); // spatial has not run: a human must look
         Assert.Contains(w.Audit.Records, a => a.Step == "compliance_first" && a.Status == "ok");
         Assert.Contains(w.Audit.Records, a => a.Step == "request_approval" && a.Status == "waiting_for_human");
@@ -52,7 +52,8 @@ public class WorkflowTests
         Assert.Equal(Waits.MissingInfo, r.WaitingFor);
         Assert.Equal(Lanes.MissingInformation, w.Lane);
         Assert.Contains("company_registration", w.Fake.Comments[0].Body);
-        Assert.Equal(["101", "102"], w.Fake.Comments[0].Mentions.OrderBy(x => x));
+        Assert.Equal(["101", "103"], w.Fake.Comments[0].Mentions.OrderBy(x => x)); // R-009: KYC data from sales; the env rep informed
+        Assert.Contains("From sales: company_registration", w.Fake.Comments[0].Body);
 
         w.Fake.Items[World.Item].Fields["company_registration"] = "2020/000001/07";
         r = await w.Runner.ResumeAsync(World.Item, new HumanAnswer(Waits.MissingInfo));
@@ -114,7 +115,7 @@ public class WorkflowTests
         await w.Runner.ResumeAsync(World.Item, new HumanAnswer(Waits.XcoDecision, Decision: "exception", By: "EXCO member",
             At: "2026-11-10T15:00", Grounds: "Go ahead: the brewery is a tenant, not the client", Channel: "slack"));
         Assert.Equal(Lanes.Done, w.Lane);
-        var log = w.Fake.Comments.First(c => c.Body.StartsWith("EXCO decision")).Body;
+        var log = w.Fake.Comments.First(c => c.Body.Contains("EXCO decision")).Body;
         Assert.Contains("exception granted, by EXCO member", log);
         Assert.Contains("tenant, not the client", log);
         var doc = w.Fake.Files.First(k => k.Key.EndsWith("Compliance and KYC check.docx")).Value;

@@ -70,7 +70,8 @@ public sealed class SearchWorksClient(HttpClient http, ScreeningOptions options,
                 {
                     var form = new Dictionary<string, string>
                     {
-                        ["grant_type"] = "client_credentials", ["client_id"] = options.SearchWorksClientId,
+                        ["grant_type"] = "client_credentials",
+                        ["client_id"] = options.SearchWorksClientId,
                         ["client_secret"] = secrets.Get("searchworks-api-key"),
                     };
                     if (!string.IsNullOrEmpty(auth.Scope)) form["scope"] = auth.Scope;

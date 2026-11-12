@@ -54,7 +54,8 @@ public sealed class ComplianceFirst(Deps d) : StepExecutor<Step, Step>("complian
 public sealed class AskExco(Deps d) : StepExecutor<Step, HumanAsk>("xco_wait", d)
 {
     protected override ValueTask<HumanAsk> RunAsync(Step _, ScreeningState s, IWorkflowContext ctx, CancellationToken ct) =>
-        ValueTask.FromResult(new HumanAsk(Waits.XcoDecision, s.ScreeningId, s.Compliance?.Slack?.Ts ?? ""));
+        ValueTask.FromResult(new HumanAsk(Waits.XcoDecision, s.ScreeningId, s.Compliance?.Slack?.Ts ?? "",
+            D.Options.MondayExcoApprovers is { Count: > 0 } m ? m : null)); // a Monday decision only from the named approvers
 }
 
 /// <summary>ADR-35: the decision, who, when and the grounds, logged on Monday, in the document and in the thread.</summary>

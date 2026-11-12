@@ -60,7 +60,9 @@ public sealed class MondayClient(HttpClient http, ScreeningOptions options, Mond
 
     public async Task<string> CommentAsync(string itemId, string body, IReadOnlyList<string>? mentionUserIds = null, CancellationToken ct = default)
     {
-        var mentions = (mentionUserIds ?? []).Where(u => !string.IsNullOrEmpty(u)).Select(u => new { id = long.Parse(u), type = "User" }).ToArray();
+        // only numeric user ids can be mentioned; anything else (a text value, an empty people column) is skipped
+        var mentions = (mentionUserIds ?? []).Select(u => long.TryParse(u, out var id) ? id : (long?)null)
+            .Where(id => id is not null).Distinct().Select(id => new { id = id!.Value, type = "User" }).ToArray();
         var data = await GqlAsync("mutation ($item: ID!, $body: String!, $mentions: [UpdateMention]) " +
                                   "{ create_update(item_id: $item, body: $body, mentions_list: $mentions) { id } }",
             new { item = itemId, body, mentions = mentions.Length > 0 ? mentions : null }, ct);

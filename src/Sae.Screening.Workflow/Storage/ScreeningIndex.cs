@@ -5,7 +5,8 @@ namespace Sae.Screening.Workflow.Storage;
 
 /// <summary>What each screening waits on, so a webhook knows whether a comment or a Slack reply answers it.</summary>
 public sealed record ScreeningStatus(string ItemId, string? WaitingFor, string Detail, bool Finished, string? Outcome,
-                                     DateTimeOffset UpdatedAt, string? Error = null);
+                                     DateTimeOffset UpdatedAt, string? Error = null, IReadOnlyList<string>? Allowed = null,
+                                     string? LastIssue = null, DateTimeOffset? WaitingSince = null);
 
 public interface IScreeningIndex
 {

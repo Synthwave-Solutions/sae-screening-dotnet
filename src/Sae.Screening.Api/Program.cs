@@ -49,7 +49,7 @@ builder.Services.AddSingleton(sp =>
     var o = sp.GetRequiredService<ScreeningOptions>();
     if (o.CheckpointStore == "cosmos")
     {
-        var cosmos = new CosmosClient(o.CosmosEndpoint, new Azure.Identity.DefaultAzureCredential());
+        var cosmos = new CosmosClient(o.CosmosEndpoint, new Azure.Identity.DefaultAzureCredential(), CosmosOptions());
         return CheckpointManager.CreateJson(new CosmosCheckpointStore(cosmos.GetContainer(o.CosmosDatabase, o.CosmosContainer)));
     }
     return CheckpointManager.CreateJson(new FileSystemJsonCheckpointStore(new DirectoryInfo(o.CheckpointPath)));
@@ -58,7 +58,7 @@ builder.Services.AddSingleton<IScreeningIndex>(sp =>
 {
     var o = sp.GetRequiredService<ScreeningOptions>();
     if (o.CheckpointStore == "cosmos")
-        return new CosmosScreeningIndex(new CosmosClient(o.CosmosEndpoint, new Azure.Identity.DefaultAzureCredential())
+        return new CosmosScreeningIndex(new CosmosClient(o.CosmosEndpoint, new Azure.Identity.DefaultAzureCredential(), CosmosOptions())
             .GetContainer(o.CosmosDatabase, "screenings"));
     return new FileScreeningIndex(o.CheckpointPath);
 });
@@ -71,15 +71,19 @@ builder.Services.AddSingleton<ScreeningApi>();
 var app = builder.Build();
 var options = app.Services.GetRequiredService<ScreeningOptions>();
 var secrets = app.Services.GetRequiredService<ISecrets>();
+var demo = cfg["Screening:ConnectorsMode"] == "fake";
 
 app.MapGet("/health", () => new { status = "ok", env = options.AppEnv, model = options.LlmProvider == "azure_openai" ? options.AzureOpenAiDeployment : options.FoundryModel });
 
 app.MapPost("/webhooks/monday", async (HttpRequest req, ScreeningApi api, CancellationToken ct) =>
 {
     var body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body, cancellationToken: ct);
-    if (!body.TryGetProperty("challenge", out _) && secrets.TryGet("monday-signing-secret") is { Length: > 0 } signing
-        && !MondayOAuth.VerifyWebhook(req.Headers.Authorization.ToString(), signing))
-        return Results.Unauthorized();
+    if (!body.TryGetProperty("challenge", out _) && !demo) // fail closed: no signing secret, no webhook
+    {
+        var signing = secrets.TryGet("monday-signing-secret");
+        if (string.IsNullOrEmpty(signing) || !MondayOAuth.VerifyWebhook(req.Headers.Authorization.ToString(), signing))
+            return Results.Unauthorized();
+    }
     return Results.Ok(await api.MondayEventAsync(body, ct));
 });
 
@@ -96,20 +100,36 @@ app.MapPost("/webhooks/slack", async (HttpRequest req, ScreeningApi api, Cancell
 });
 
 app.MapGet("/oauth/monday/start", (HttpContext http) =>
-    http.RequestServices.GetService<MondayOAuth>() is { } oauth
-        ? Results.Redirect(oauth.AuthorizeUrl($"{options.PublicUrl}/oauth/monday/callback", out _))
-        : Results.Problem("Monday OAuth is not configured", statusCode: 501));
-
-app.MapGet("/oauth/monday/callback", async (string? code, string? error, HttpContext http, CancellationToken ct) =>
 {
     if (http.RequestServices.GetService<MondayOAuth>() is not { } oauth) return Results.Problem("Monday OAuth is not configured", statusCode: 501);
+    var url = oauth.AuthorizeUrl($"{options.PublicUrl}/oauth/monday/callback", out var state);
+    http.Response.Cookies.Append("monday_oauth_state", state, new CookieOptions
+    {
+        HttpOnly = true,
+        Secure = options.PublicUrl.StartsWith("https"),
+        SameSite = SameSiteMode.Lax,
+        MaxAge = TimeSpan.FromMinutes(10),
+    });
+    return Results.Redirect(url);
+});
+
+app.MapGet("/oauth/monday/callback", async (string? code, string? error, string? state, HttpContext http, CancellationToken ct) =>
+{
+    if (http.RequestServices.GetService<MondayOAuth>() is not { } oauth) return Results.Problem("Monday OAuth is not configured", statusCode: 501);
+    var expected = http.Request.Cookies["monday_oauth_state"];
+    if (string.IsNullOrEmpty(state) || string.IsNullOrEmpty(expected) || !Same(state, expected))
+        return Results.BadRequest(new { error = "state does not match: start again at /oauth/monday/start" });
+    http.Response.Cookies.Delete("monday_oauth_state");
     if (error is not null || string.IsNullOrEmpty(code)) return Results.BadRequest(new { error = error ?? "no code" });
     var token = await oauth.ExchangeCodeAsync(code, $"{options.PublicUrl}/oauth/monday/callback", ct);
     return Results.Ok(new { authorised = true, refreshable = !string.IsNullOrEmpty(token.RefreshToken) });
 });
 
+static bool Same(string a, string b) =>
+    System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(a), System.Text.Encoding.UTF8.GetBytes(b));
+
 bool JobAuthorised(HttpRequest req) =>
-    secrets.TryGet("jobs-token") is { Length: > 0 } t && req.Headers.Authorization.ToString() == $"Bearer {t}";
+    secrets.TryGet("jobs-token") is { Length: > 0 } t && Same(req.Headers.Authorization.ToString(), $"Bearer {t}");
 
 app.MapPost("/jobs/exco-poll", async (HttpRequest req, ScreeningApi api, CancellationToken ct) =>
     JobAuthorised(req) ? Results.Ok(await api.ExcoPollAsync(ct)) : Results.Unauthorized());
@@ -122,8 +142,15 @@ app.MapPost("/webhooks/searchworks", async (HttpRequest req, ScreeningApi api, C
         ? Results.Ok(await api.SearchWorksAlertAsync(await JsonSerializer.DeserializeAsync<JsonElement>(req.Body, cancellationToken: ct), ct))
         : Results.Unauthorized());
 
-app.MapGet("/screenings/{itemId}", async (string itemId, ScreeningRunner runner, CancellationToken ct) =>
-    await runner.StatusAsync(itemId, ct) is { } s ? Results.Ok(s) : Results.NotFound());
+app.MapPost("/jobs/stale", async (HttpRequest req, ScreeningApi api, CancellationToken ct) =>
+    JobAuthorised(req) ? Results.Ok(await api.StaleAsync(ct)) : Results.Unauthorized());
+
+app.MapPost("/jobs/retry/{itemId}", async (string itemId, HttpRequest req, ScreeningRunner runner, CancellationToken ct) =>
+    JobAuthorised(req) ? Results.Ok(await runner.RetryAsync(itemId, ct)) : Results.Unauthorized());
+
+app.MapGet("/screenings/{itemId}", async (string itemId, HttpRequest req, ScreeningRunner runner, CancellationToken ct) =>
+    !JobAuthorised(req) ? Results.Unauthorized()
+        : await runner.StatusAsync(itemId, ct) is { } s ? Results.Ok(s) : Results.NotFound());
 
 app.Run();
 
@@ -138,9 +165,19 @@ public sealed class BackgroundQueue(ILogger<BackgroundQueue> log) : BackgroundSe
         await foreach (var work in _ch.Reader.ReadAllAsync(stoppingToken))
         {
             try { await work(stoppingToken); }
-            catch (Exception e) when (e is not OperationCanceledException) { log.LogError(e, "screening work failed"); }
+            catch (Exception e) when (!stoppingToken.IsCancellationRequested) // a timeout must not stop the queue
+            {
+                log.LogError(e, "screening work failed");
+            }
         }
     }
 }
 
-public partial class Program;
+public partial class Program
+{
+    /// <summary>System.Text.Json for every Cosmos document (records, JsonElement), not the SDK's Newtonsoft default.</summary>
+    internal static CosmosClientOptions CosmosOptions() => new()
+    {
+        UseSystemTextJsonSerializerWithOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web) { PropertyNamingPolicy = null },
+    };
+}

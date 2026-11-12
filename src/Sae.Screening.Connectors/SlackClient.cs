@@ -42,7 +42,9 @@ public sealed class SlackClient(HttpClient http, ScreeningOptions options, ISecr
     {
         var msg = await CallAsync("chat.postMessage", new
         {
-            channel = Channel, text, unfurl_links = false,
+            channel = Channel,
+            text,
+            unfurl_links = false,
             metadata = new { event_type = EventType, event_payload = new { screening_id = screeningId } },
         }, ct: ct);
         var channel = msg.GetProperty("channel").GetString()!;
@@ -64,7 +66,8 @@ public sealed class SlackClient(HttpClient http, ScreeningOptions options, ISecr
         var body = new Dictionary<string, object>
         {
             ["files"] = new[] { new { id = got.GetProperty("file_id").GetString(), title = fileName } },
-            ["channel_id"] = Channel, ["thread_ts"] = threadTs,
+            ["channel_id"] = Channel,
+            ["thread_ts"] = threadTs,
         };
         if (!string.IsNullOrEmpty(comment)) body["initial_comment"] = comment;
         await CallAsync("files.completeUploadExternal", body, ct: ct);

@@ -17,7 +17,9 @@ public sealed class LayerCatalogue
 
     public LayerCatalogue Clone() => new()
     {
-        Version = Version, Owner = Owner, ProvinceLayer = ProvinceLayer,
+        Version = Version,
+        Owner = Owner,
+        ProvinceLayer = ProvinceLayer,
         Layers = Layers.Select(l => l with { AttributeRules = l.AttributeRules is null ? null : new(l.AttributeRules), Triggers = [.. l.Triggers] }).ToList(),
     };
 }

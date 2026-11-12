@@ -75,3 +75,11 @@ Captured live on the design board. CK numbers are the board's; ADR numbers conti
 | ADR-61 | NetTopologySuite (with ProjNet for the metric projection) replaces QGIS for the spatial model | accepted | One image, no QGIS dependency; shapefiles are read directly; large layers need a spatial index |
 | ADR-62 | The model is reached through Microsoft.Extensions.AI IChatClient: Claude through Foundry, or Azure OpenAI | accepted | Switching provider is configuration (`Screening:LlmProvider`) |
 | ADR-63 | Checkpoints and the screening index live in Cosmos DB in Azure, files locally | accepted | Containers: checkpoints (partition /sessionId), screenings (/id), oauth-tokens (/id) |
+
+## Quality check (12 November 2026)
+
+| ADR | Decision | Status | Consequence |
+|---|---|---|---|
+| ADR-64 | A KYC hit with a different registration number is another company (a note); a sanctions or embargo hit without a registration number fails closed (a flag "to confirm"); an unmatched name is never dropped | proposed | Replaces ADR-23 for missing numbers; confirm with Rethabile |
+| ADR-65 | The screening waits for a person to assign the environmental rep (daily huddle) before the folder and the plan | accepted | Meetings C-14; a column change on the item resumes it |
+| ADR-66 | Only the right person can answer: the plan by the environmental rep, an EXCO decision by the named approvers; the agent's own comments are never answers | accepted | `[Screening agent]` marker on every comment |

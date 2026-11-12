@@ -13,11 +13,14 @@ public sealed class IntakeRequirements
     public List<string> Common { get; set; } = [];
     public List<string> Rooftop { get; set; } = [];
     public List<string> GroundMount { get; set; } = [];
+    public List<string> Recommended { get; set; } = [];
+    public List<string> AskSales { get; set; } = [];
     public GeometryRules Geometry { get; set; } = new();
 
     public sealed class GeometryRules
     {
         public bool RequirePolygon { get; set; } = true;
+        public bool RooftopAcceptsPoint { get; set; } = true;
         public double MaxAreaHa { get; set; } = 5000;
         public double MinAreaM2 { get; set; } = 50;
     }
@@ -50,9 +53,23 @@ public static class IntakeTriage
 
         Geometry geom;
         try { geom = SiteFile.Parse(siteFile.Content, siteFile.Name); }
-        catch (Exception ex) when (ex is FormatException or System.Xml.XmlException or InvalidDataException or InvalidOperationException or IndexOutOfRangeException)
+        catch (Exception ex) when (ex is not OperationCanceledException) // any unreadable file is missing information
         {
-            var problem = $"spatial_data ({ex.Message})";
+            var problem = $"spatial_data (the file could not be read: {ex.Message.Split('\n')[0]})";
+            missing.Add(problem);
+            return new IntakeResult(missing, null, null, null, problem);
+        }
+
+        if (type == "rooftop" && req.Geometry.RooftopAcceptsPoint && geom is Point or MultiPoint)
+        {
+            var (_, pointEpsg) = Projection.ToMetric(geom); // session 2: a point is fine for a rooftop
+            return new IntakeResult(missing, new WKTWriter().Write(geom), null, pointEpsg, null);
+        }
+
+        if (geom is (Polygon or MultiPolygon) && !geom.IsValid)
+        {
+            var reason = new NetTopologySuite.Operation.Valid.IsValidOp(geom).ValidationError?.Message ?? "invalid geometry";
+            var problem = $"spatial_data (the site polygon is not valid: {reason})";
             missing.Add(problem);
             return new IntakeResult(missing, null, null, null, problem);
         }

@@ -1,13 +1,17 @@
-# What a request must contain per screening type, before planning. DRAFT. [confirm with Gabby]
-# Session 2: "a rooftop screening versus a ground-mount screening, your information requirements
-# wouldn't be quite the same". Title deeds were said to be partly enough in some cases (S3 p.18).
-version: draft-2026-11-10
-common: [site_id, site_name, screening_type, spatial_data, footprint, company_name, company_registration,
-         contract_type, project_description,
-         sales_rep, engineering_rep]
-rooftop: [infrastructure, building_age]
-ground_mount: [property, servitudes]
+# What a request must contain before planning. [confirm with Gabby]
+# Session 2 (21:50): a missing contract type does not block a screening; a missing footprint, property or
+# infrastructure description does. Session 2 (23:24): a point is fine for a rooftop, a ground mount needs a polygon.
+version: 2026-11-12
+common: [site_id, site_name, screening_type, spatial_data, footprint, property, infrastructure,
+         company_name, company_registration, sales_rep, engineering_rep]
+rooftop: []
+ground_mount: []
+# Asked for, never blocking: the plan marks them "to confirm".
+recommended: [contract_type, project_description, parent_company, building_age, servitudes, due_date]
+# Who is asked for what (session 2, 29:34): company and KYC data from sales, the rest from engineering.
+ask_sales: [company_name, company_registration, parent_company, contract_type]
 geometry:
-  require_polygon: true          # a point cannot be screened
+  require_polygon: true          # for ground mount
+  rooftop_accepts_point: true    # a point is fine for a rooftop
   max_area_ha: 5000              # sanity check: larger is probably the wrong file
   min_area_m2: 50

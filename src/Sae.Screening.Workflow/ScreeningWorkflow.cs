@@ -9,7 +9,10 @@ namespace Sae.Screening.Workflow;
 ///   begin -> intake_check --missing--> request_info -> [missing_info] -> info_received -> intake_check
 ///                  |complete
 ///                  v
-///   assign -> provision -> plan -> request_approval -> [plan_approval] -> plan_decision --changes--> plan
+///   assign --unassigned--> await_assignment -> [assignment] -> assignment_received -> assign
+///      |assigned (the environmental rep is on the item, set in the daily huddle)
+///      v
+///   provision -> plan -> request_approval -> [plan_approval] -> plan_decision --changes--> plan
 ///                                                                               |approved
 ///                                                                               v
 ///   compliance_first --flag--> xco_wait -> [xco_decision] -> record_decision --not_compliant--> close_not_compliant
@@ -30,6 +33,9 @@ public static class ScreeningWorkflow
         var missingPort = Waits.Port(Waits.MissingInfo);
         var infoReceived = new InfoReceived(d);
         var assign = new Assign(d);
+        var awaitAssignment = new AwaitAssignment(d);
+        var assignmentPort = Waits.Port(Waits.Assignment);
+        var assignmentReceived = new AssignmentReceived(d);
         var provision = new Provision(d);
         var plan = new Plan(d);
         var requestApproval = new RequestApproval(d);
@@ -54,7 +60,11 @@ public static class ScreeningWorkflow
             .AddEdge(requestInfo, missingPort)
             .AddEdge(missingPort, infoReceived)
             .AddEdge(infoReceived, intake)
-            .AddEdge(assign, provision)
+            .AddEdge(assign, provision, Is("assigned_ok"))
+            .AddEdge(assign, awaitAssignment, Is("unassigned"))
+            .AddEdge(awaitAssignment, assignmentPort)
+            .AddEdge(assignmentPort, assignmentReceived)
+            .AddEdge(assignmentReceived, assign)
             .AddEdge(provision, plan)
             .AddEdge(plan, requestApproval)
             .AddEdge(requestApproval, planPort)

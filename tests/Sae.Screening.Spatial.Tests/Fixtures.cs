@@ -19,10 +19,21 @@ public static class Fixtures
 
     public static Dictionary<string, string> Fields() => new()
     {
-        ["site_id"] = "SAE-0001", ["site_name"] = "Test Farm", ["screening_type"] = "ground_mount",
-        ["spatial_data"] = "test-farm.kml", ["footprint"] = "12 ha", ["company_name"] = "Example Agri (Pty) Ltd",
-        ["company_registration"] = "2020/000001/07", ["sales_rep"] = "101", ["engineering_rep"] = "102", ["env_rep"] = "103",
-        ["property"] = "Portion 12 of farm Example 345", ["servitudes"] = "none known", ["infrastructure"] = "carport",
-        ["building_age"] = "2015", ["contract_type"] = "PPA", ["project_description"] = "1 MW ground-mount PV for a packhouse",
+        ["site_id"] = "SAE-0001",
+        ["site_name"] = "Test Farm",
+        ["screening_type"] = "ground_mount",
+        ["spatial_data"] = "test-farm.kml",
+        ["footprint"] = "12 ha",
+        ["company_name"] = "Example Agri (Pty) Ltd",
+        ["company_registration"] = "2020/000001/07",
+        ["sales_rep"] = "101",
+        ["engineering_rep"] = "102",
+        ["env_rep"] = "103",
+        ["property"] = "Portion 12 of farm Example 345",
+        ["servitudes"] = "none known",
+        ["infrastructure"] = "carport",
+        ["building_age"] = "2015",
+        ["contract_type"] = "PPA",
+        ["project_description"] = "1 MW ground-mount PV for a packhouse",
     };
 }

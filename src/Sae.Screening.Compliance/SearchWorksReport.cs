@@ -49,8 +49,9 @@ public static class SearchWorksReport
         {
             for (var no = 1; no <= pages.Count; no++)
             {
-                var low = pages[no - 1].ToLowerInvariant();
-                if (words.Any(w => Regex.IsMatch(low, @"\b" + Regex.Escape(w))) && !low.Contains("no record"))
+                // per line: "Judgments: No record found." clears that line, not the whole page
+                var lines = pages[no - 1].ToLowerInvariant().Split('\n').Where(l => !l.Contains("no record"));
+                if (lines.Any(l => words.Any(w => Regex.IsMatch(l, @"\b" + Regex.Escape(w)))))
                 {
                     hits.Add(new KycHit(entityName, category, $"{fileName} p.{no}", registration,
                         $"report mentions {category} terms, to be read by a person"));

@@ -37,7 +37,8 @@ public sealed class SpatialService(ILayerSource? layers)
     public SpatialResult Run(Geometry metricSite, string screeningType, LayerCatalogue catalogue,
                              IReadOnlyDictionary<string, IReadOnlyList<LayerFeature>> layers)
     {
-        if (metricSite is not (Polygon or MultiPolygon))
+        var rooftopPoint = screeningType == "rooftop" && metricSite is Point or MultiPoint; // session 2: a point is fine for a rooftop
+        if (metricSite is not (Polygon or MultiPolygon) && !rooftopPoint)
             throw new SiteGeometryException($"site is a {metricSite.GeometryType}; a polygon is required");
 
         var province = SiteProvince(metricSite, catalogue, layers);
@@ -47,8 +48,13 @@ public sealed class SpatialService(ILayerSource? layers)
             if (e.Id == catalogue.ProvinceLayer) continue; // picks the province files, not a screening layer
             var b = new SpatialFinding
             {
-                Layer = e.Name, Source = e.Source, SourceDate = e.SourceDate, BufferM = e.BufferM, Meaning = e.Meaning,
-                Legislation = e.Legislation, ChecklistItem = e.ChecklistItem,
+                Layer = e.Name,
+                Source = e.Source,
+                SourceDate = e.SourceDate,
+                BufferM = e.BufferM,
+                Meaning = e.Meaning,
+                Legislation = e.Legislation,
+                ChecklistItem = e.ChecklistItem,
             };
             if (e.Scope == "province" && province is not null && e.Province is not null
                 && !string.Equals(e.Province, province, StringComparison.OrdinalIgnoreCase))

@@ -9,7 +9,7 @@ namespace Sae.Screening.Workflow;
 /// <summary>Everything the steps need from the outside world, injected once when the workflow is built.</summary>
 public sealed class Deps(Connectors connectors, ScreeningOptions options, ILlm llm, ILayerSource? layers = null, IAuditSink? audit = null)
 {
-    public Connectors C { get; } = connectors;
+    public Connectors C { get; } = SignedMonday.Wrap(connectors); // every comment carries the agent marker
     public ScreeningOptions Options { get; } = options;
     public ILlm Llm { get; } = llm;
     public ComplianceService Compliance { get; } = new(connectors, options, llm);

@@ -51,7 +51,9 @@ static List<(string Name, Dictionary<string, object?> Vars)> Plan(BoardConfig b)
     foreach (var c in b.Columns)
         steps.Add(("create_column", new()
         {
-            ["id"] = c.Id, ["title"] = c.Title, ["type"] = c.Type,
+            ["id"] = c.Id,
+            ["title"] = c.Title,
+            ["type"] = c.Type,
             ["defaults"] = c.Labels is { Count: > 0 }
                 ? JsonSerializer.Serialize(new { settings = new { labels = c.Labels.Select((l, i) => new { id = i + 1, name = l }) } })
                 : null,

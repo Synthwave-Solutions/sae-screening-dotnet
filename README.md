@@ -6,8 +6,10 @@ NXT. C# on .NET 10 with Microsoft Agent Framework, so Solar Africa's own team ca
 Design: the technical plan v1.2 (sessions 2 and 3), the live design board, and the decision log in
 [`docs/adr`](docs/adr/README.md). The Python repository `sae-screening` is the design reference this was ported from.
 
-**Status (11 November 2026):** the whole flow runs end to end in memory and is tested (79 tests): intake with the
-site polygon, the SharePoint folder, the plan and its approval, Compliance & KYC with the EXCO decision in Slack,
+**Status (12 November 2026, after the quality check):** the whole flow runs end to end in memory and is tested
+(185 tests, mapped to the 155 requirements from the meetings in [`docs/traceability.md`](docs/traceability.md)):
+intake with the site polygon (a point for a rooftop), the wait for the environmental rep's assignment, the
+SharePoint folder, the plan and its approval, Compliance & KYC with the EXCO decision in Slack,
 Spatial Analysis, DFFE, the fact-check, the report and delivery, plus the webhooks, the EXCO polling job, monitoring
 and the SearchWorks alerts. Monday, SharePoint, Slack, SearchWorks, Tavily, Foundry and Cosmos are written against
 the real APIs but not yet run against Solar Africa's tenant: the prerequisites gate that. What is left is
@@ -16,7 +18,7 @@ configuration (see [`docs/setup.md`](docs/setup.md)).
 ## Quick start
 
 ```bash
-dotnet test Sae.Screening.sln                                  # 79 tests
+dotnet test Sae.Screening.sln                                  # 185 tests
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/Sae.Screening.Api --no-launch-profile
 curl localhost:5000/health                                     # demo mode: in-memory Monday, SharePoint, Slack
 dotnet run --project tools/Sae.Screening.BoardSetup            # dry run of the Monday board
@@ -42,7 +44,10 @@ dotnet run --project tools/Sae.Screening.BoardSetup            # dry run of the 
 begin -> intake_check --missing--> request_info -> [missing_info] -> info_received -> intake_check
                |complete
                v
-assign -> provision -> plan -> request_approval -> [plan_approval] -> plan_decision --changes--> plan
+assign --unassigned--> await_assignment -> [assignment] -> assignment_received -> assign
+   |assigned (the environmental rep is put on the item in the daily huddle)
+   v
+provision -> plan -> request_approval -> [plan_approval] -> plan_decision --changes--> plan
                                                                             |approved
                                                                             v
 compliance_first --flag--> xco_wait -> [xco_decision] -> record_decision --not_compliant--> close_not_compliant
@@ -51,6 +56,10 @@ compliance_first --flag--> xco_wait -> [xco_decision] -> record_decision --not_c
 delegate (spatial, DFFE) <-------------------------------------+
    -> compose (fact-check, report) -> deliver
 ```
+
+Who may answer: the plan only the environmental rep; an EXCO decision in the Slack thread (approvers in
+`Screening:ExcoApproverSlackIds`) or on the item by Rethabile and `Screening:MondayExcoApproverIds`. The agent's own
+comments carry the marker `[Screening agent]` and are never read as answers.
 
 `[x]` is a request port: the run pauses, the state is checkpointed, and the run ends. When a person answers (a
 Monday comment, a reply in the EXCO Slack thread, or the polling job), the runner resumes from the latest
@@ -74,6 +83,18 @@ Settings in `appsettings.json` under `Screening` (or environment variables such 
 Secrets in Key Vault only, read with the managed identity: `monday-client-secret`, `monday-signing-secret`,
 `graph-client-secret`, `slack-bot-token`, `slack-signing-secret`, `jobs-token`, `tavily-api-key`, and
 `searchworks-api-key` once SearchWorks signs off. Step by step: [`docs/setup.md`](docs/setup.md).
+
+## Documentation
+
+| File | For |
+|---|---|
+| [`docs/setup.md`](docs/setup.md) | Settings, secrets, prerequisites, first run |
+| [`docs/operations.md`](docs/operations.md) | Running it: statuses, retries, reminders, common situations |
+| [`docs/exco-guide.md`](docs/exco-guide.md) | EXCO: deciding a compliance flag in the Slack thread |
+| [`docs/testing.md`](docs/testing.md) | The test suites and what they prove |
+| [`docs/requirements.md`](docs/requirements.md), [`docs/traceability.md`](docs/traceability.md) | The 155 requirements from the meetings and where each is tested |
+| [`docs/compliance-kyc.md`](docs/compliance-kyc.md), [`docs/spatial.md`](docs/spatial.md) | The two specialists designed in session 3 |
+| [`docs/adr/README.md`](docs/adr/README.md) | The decision log, ADR-01 to ADR-66 |
 
 ## Not yet run for real
 

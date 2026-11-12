@@ -7,13 +7,14 @@ namespace Sae.Screening.Workflow;
 public sealed record StartScreening(string ItemId, string BoardId);
 
 /// <summary>What a finished screening returns: the proposed outcome (the rep decides) and its reasons.</summary>
-public sealed record ScreeningOutcome(string ScreeningId, string Outcome, IReadOnlyList<string> Reasons);
+public sealed record ScreeningOutcome(string ScreeningId, string Outcome, IReadOnlyList<string> Reasons, string ComplianceIssue = "");
 
 /// <summary>The message between steps. The screening itself lives in the workflow's shared state.</summary>
 public sealed record Step(string Route);
 
 /// <summary>What the workflow asks a person, through a request port (the run pauses and is checkpointed).</summary>
-public sealed record HumanAsk(string Kind, string ScreeningId, string Detail = "");
+/// <param name="Allowed">Monday user ids that may answer (empty = anyone on the item).</param>
+public sealed record HumanAsk(string Kind, string ScreeningId, string Detail = "", IReadOnlyList<string>? Allowed = null);
 
 /// <summary>A person's answer: from a Monday comment, a Slack thread reply, or the polling job.</summary>
 public sealed record HumanAnswer(string Kind, bool Approved = false, string Feedback = "", string Decision = "",
@@ -27,6 +28,7 @@ public sealed record HumanAnswer(string Kind, bool Approved = false, string Feed
 public static class Waits
 {
     public const string MissingInfo = "missing_info";
+    public const string Assignment = "assignment";
     public const string PlanApproval = "plan_approval";
     public const string XcoDecision = "xco_decision";
 

@@ -15,13 +15,15 @@ public sealed class Project
     public string Funder { get; set; } = "";
     public string ResearchedActivities { get; set; } = ""; // what online research found the company does
 
-    public string AsText()
+    /// <summary>The project as text. Researched activities are for the model only: online research never raises a
+    /// flag by keyword (ADR-47).</summary>
+    public string AsText(bool includeResearch = true)
     {
         var parts = new (string Key, string Value)[]
         {
             ("site name", SiteName), ("site id", SiteId), ("description", Description), ("project type", ProjectType),
             ("location", Location), ("screening type", ScreeningType), ("contract type", ContractType),
-            ("funder", Funder), ("researched activities", ResearchedActivities),
+            ("funder", Funder), ("researched activities", includeResearch ? ResearchedActivities : ""),
         };
         return string.Join("\n", parts.Where(p => !string.IsNullOrWhiteSpace(p.Value)).Select(p => $"{p.Key}: {p.Value}"));
     }

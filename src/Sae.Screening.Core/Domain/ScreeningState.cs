@@ -43,7 +43,7 @@ public sealed class ScreeningState
     public List<string> Events { get; set; } = [];
 
     public string Field(string key) => Fields.TryGetValue(key, out var v) ? v ?? "" : "";
-    public ScreeningState Log(string e) { Events.Add(e); return this; }
+    public ScreeningState Log(string e) { Events.Add($"{DateTimeOffset.UtcNow:yyyy-MM-ddTHH:mm:ssZ} {e}"); return this; }
 }
 
 public sealed record ComplianceSummary(

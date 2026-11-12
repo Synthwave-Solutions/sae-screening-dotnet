@@ -30,13 +30,17 @@ dotnet run --project tools/Sae.Screening.BoardSetup                       # dry 
 MONDAY_TOKEN=<token> dotnet run --project tools/Sae.Screening.BoardSetup -- --run
 ```
 
-Put the board id in `Screening:MondayBoardId` and Rethabile's Monday user id in `Screening:XcoEscalationUserId`.
-Add a webhook on the board for "item created" and "update posted" to `https://<api>/webhooks/monday`.
+Put the board id in `Screening:MondayBoardId` and Rethabile's Monday user id in `Screening:XcoEscalationUserId`
+(add other people who may decide a flag on the item in `Screening:MondayExcoApproverIds`).
+Add webhooks on the board for "item created", "update posted" and "column value changed" (the environmental rep
+column, which starts the screening after the daily huddle) to `https://<api>/webhooks/monday`. Optional: the
+rooftop and ground mount screening forms in `Screening:ScreeningFormRooftopPath` and `ScreeningFormGroundMountPath`.
 
 ## 4. Scheduled jobs
 
-Two Container Apps jobs call the API with `Authorization: Bearer <jobs-token>`:
-`POST /jobs/exco-poll` every 10 minutes (fallback for Slack events) and `POST /jobs/monitoring` weekly.
+Container Apps jobs call the API with `Authorization: Bearer <jobs-token>`:
+`POST /jobs/exco-poll` every 10 minutes (fallback for Slack events), `POST /jobs/monitoring` weekly, and
+`POST /jobs/stale` daily (reminders after `Screening:StaleAfterDays`, and near the due date). Run one replica of the API.
 
 ## 5. Content the team owns
 

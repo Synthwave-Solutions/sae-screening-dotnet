@@ -192,7 +192,9 @@ public class SearchWorksTests
         {
             ["compliance_screening"] = new SearchWorksSearch
             {
-                Method = "POST", Path = "/compliance/screening", Returns = "json",
+                Method = "POST",
+                Path = "/compliance/screening",
+                Returns = "json",
                 Body = new() { ["entityName"] = "{name}", ["registrationNumber"] = "{registration}", ["entityType"] = "company" },
             },
         },
@@ -286,7 +288,9 @@ public class LlmFactoryTests
             new DictSecrets(new() { ["foundry-api-key"] = "k" })).IsConfigured);
         Assert.True(LlmFactory.Create(new ScreeningOptions
         {
-            LlmProvider = "azure_openai", AzureOpenAiEndpoint = "https://x.openai.azure.com", AzureOpenAiDeployment = "gpt",
+            LlmProvider = "azure_openai",
+            AzureOpenAiEndpoint = "https://x.openai.azure.com",
+            AzureOpenAiDeployment = "gpt",
         }, new DictSecrets(new() { ["azure-openai-api-key"] = "k" })).IsConfigured);
     }
 }

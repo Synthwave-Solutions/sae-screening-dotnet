@@ -23,8 +23,11 @@ public sealed class OnlineResearch(ResearchFn research, ComplianceRules rules) :
                  + (cfg.IgnoreSources.Count > 0 ? $"Ignore these sources: {string.Join(", ", cfg.IgnoreSources)}." : "");
         var prompt = Resources.Fill(Resources.Text("compliance", "prompts", "research.md"), new Dictionary<string, string>
         {
-            ["entity"] = entity.Name, ["registration"] = entity.Registration ?? "unknown", ["role"] = entity.Role,
-            ["context"] = string.IsNullOrWhiteSpace(Context) ? "a solar energy project" : Context, ["sources_hint"] = hint,
+            ["entity"] = entity.Name,
+            ["registration"] = entity.Registration ?? "unknown",
+            ["role"] = entity.Role,
+            ["context"] = string.IsNullOrWhiteSpace(Context) ? "a solar energy project" : Context,
+            ["sources_hint"] = hint,
         });
         var (text, sources) = await research(prompt, cfg.MaxSearches, ct);
         var visited = sources.Select(s => s.Url).ToHashSet();

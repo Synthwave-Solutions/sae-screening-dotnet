@@ -23,13 +23,16 @@ public sealed class ComplianceService(Connectors connectors, ScreeningOptions op
     /// <summary>Optional override for tests: the SearchWorks evidence provider.</summary>
     public IKycProvider? KycOverride { get; init; }
 
-    public async Task<ComplianceCheck> RunAsync(IReadOnlyDictionary<string, string> fields, string folderPath, CancellationToken ct = default)
+    /// <param name="fileName">The document name; monitoring writes a dated copy so the screening's record stays intact.</param>
+    /// <param name="freshSearchWorks">Call SearchWorks again instead of reusing the report in the folder (monitoring).</param>
+    public async Task<ComplianceCheck> RunAsync(IReadOnlyDictionary<string, string> fields, string folderPath, CancellationToken ct = default,
+                                                string? fileName = null, bool freshSearchWorks = false)
     {
         var rules = ComplianceRules.Load();
         var entities = ComplianceAgent.EntitiesFromFields(fields);
         var folder = $"{folderPath}/{ComplianceDocument.Folder}";
         var model = llm.IsConfigured ? llm : null;
-        var kyc = KycOverride ?? new ReportKyc(connectors, folder, entities, model);
+        var kyc = KycOverride ?? new ReportKyc(connectors, folder, entities, model) { Fresh = freshSearchWorks };
 
         var research = Research(rules);
         if (entities.Any(e => e.PrivateIndividual)) research = null; // POPIA: no online research on a private individual
@@ -45,7 +48,7 @@ public sealed class ComplianceService(Connectors connectors, ScreeningOptions op
         }
 
         var run = await ComplianceAgent.RunAsync(entities, kyc, rules, project, annexure, online, fields, model, ct);
-        var url = await connectors.SharePoint.UploadAsync(folder, ComplianceDocument.FileName, ComplianceDocument.Build(run, fields), ct);
+        var url = await connectors.SharePoint.UploadAsync(folder, fileName ?? ComplianceDocument.FileName, ComplianceDocument.Build(run, fields), ct);
         return new ComplianceCheck(run, ComplianceAgent.PublicSummary(run, url), url);
     }
 
@@ -67,7 +70,8 @@ public sealed class ComplianceService(Connectors connectors, ScreeningOptions op
     {
         var prompt = Resources.Fill(Resources.Text("compliance", "prompts", "activities.md"), new Dictionary<string, string>
         {
-            ["entity"] = entity.Name, ["registration"] = entity.Registration ?? "unknown",
+            ["entity"] = entity.Name,
+            ["registration"] = entity.Registration ?? "unknown",
             ["context"] = project.Description.Length > 0 ? project.Description : "a solar energy project",
             ["criteria"] = string.Join("\n", annexure.Criteria.Select(c => $"{c.Id}. {c.Text}")),
         });
@@ -99,6 +103,8 @@ public sealed class ReportKyc(Connectors c, string folder, IReadOnlyList<Entity>
     private static readonly string[] Readable = [".pdf", ".json", ".txt"];
     private IReadOnlyList<KycHit>? _hits;
     public IReadOnlyList<string> Sources { get; private set; } = [];
+    /// <summary>Skip the reports already in the folder and ask SearchWorks again (monitoring).</summary>
+    public bool Fresh { get; init; }
 
     private async Task<IReadOnlyList<KycHit>> LoadAsync(CancellationToken ct)
     {
@@ -107,7 +113,8 @@ public sealed class ReportKyc(Connectors c, string folder, IReadOnlyList<Entity>
         var chosen = names.Where(n => n.Contains("searchworks", StringComparison.OrdinalIgnoreCase)).ToList();
         if (chosen.Count == 0) chosen = names.Where(n => n.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)).ToList();
         var reports = new List<(string Name, byte[] Content)>();
-        foreach (var n in chosen) reports.Add((n, await c.SharePoint.ReadAsync(folder, n, ct)));
+        if (!Fresh)
+            foreach (var n in chosen) reports.Add((n, await c.SharePoint.ReadAsync(folder, n, ct)));
         if (reports.Count == 0)
             foreach (var e in entities)
                 foreach (var search in new[] { "company_report", "compliance_screening" })
@@ -123,14 +130,27 @@ public sealed class ReportKyc(Connectors c, string folder, IReadOnlyList<Entity>
         return hits;
     }
 
+    /// <summary>
+    /// Hits for one entity. Names are compared without legal suffixes and punctuation ("EXAMPLE AGRI PTY LTD" is
+    /// "Example Agri (Pty) Ltd"). A hit that matches no entity (for example a director) is never dropped: it goes to
+    /// the client, so a sanctions or embargo hit always reaches a person.
+    /// </summary>
     public async Task<IReadOnlyList<KycHit>> CheckAsync(Entity entity, CancellationToken ct = default)
     {
         _hits ??= await LoadAsync(ct);
-        var key = entity.Name.Trim().ToLowerInvariant();
-        return _hits.Where(h =>
-        {
-            var n = h.EntityName.Trim().ToLowerInvariant();
-            return n == key || n.Length == 0 || n.Contains(key);
-        }).ToList();
+        var key = NormName(entity.Name);
+        bool Mine(KycHit h, string k) { var n = NormName(h.EntityName); return n.Length == 0 || n == k || n.Contains(k) || (n.Length > 0 && k.Contains(n)); }
+        var mine = _hits.Where(h => Mine(h, key)).ToList();
+        if (entity.Role == "client")
+            mine.AddRange(_hits.Where(h => !entities.Any(e => Mine(h, NormName(e.Name))))
+                .Select(h => h with { Summary = $"{h.Summary} (named in the report: {h.EntityName}; not matched to the client by name)".Trim() }));
+        return mine;
+    }
+
+    public static string NormName(string? name)
+    {
+        var s = System.Text.RegularExpressions.Regex.Replace((name ?? "").ToLowerInvariant(), @"[^a-z0-9 ]", " ");
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(pty|ltd|limited|proprietary|inc|incorporated|cc|npc|soc|holdings)\b", " ");
+        return System.Text.RegularExpressions.Regex.Replace(s, @"\s+", " ").Trim();
     }
 }

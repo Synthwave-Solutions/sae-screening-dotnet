@@ -28,22 +28,22 @@ public static class LlmFactory
         switch (options.LlmProvider)
         {
             case "foundry_claude" when !string.IsNullOrEmpty(options.FoundryResource):
-            {
-                var key = secrets.TryGet("foundry-api-key");
-                IAnthropicFoundryCredentials credentials = !string.IsNullOrEmpty(key)
-                    ? new AnthropicFoundryApiKeyCredentials(key, options.FoundryResource)
-                    : new AnthropicFoundryIdentityTokenCredentials(new DefaultAzureCredential(), options.FoundryResource, [CognitiveScope]);
-                return new AnthropicFoundryClient(credentials).AsIChatClient(options.FoundryModel);
-            }
+                {
+                    var key = secrets.TryGet("foundry-api-key");
+                    IAnthropicFoundryCredentials credentials = !string.IsNullOrEmpty(key)
+                        ? new AnthropicFoundryApiKeyCredentials(key, options.FoundryResource)
+                        : new AnthropicFoundryIdentityTokenCredentials(new DefaultAzureCredential(), options.FoundryResource, [CognitiveScope]);
+                    return new AnthropicFoundryClient(credentials).AsIChatClient(options.FoundryModel);
+                }
             case "azure_openai" when !string.IsNullOrEmpty(options.AzureOpenAiEndpoint) && !string.IsNullOrEmpty(options.AzureOpenAiDeployment):
-            {
-                var key = secrets.TryGet("azure-openai-api-key");
-                var endpoint = new Uri(options.AzureOpenAiEndpoint);
-                var azure = !string.IsNullOrEmpty(key)
-                    ? new AzureOpenAIClient(endpoint, new AzureKeyCredential(key))
-                    : new AzureOpenAIClient(endpoint, new DefaultAzureCredential());
-                return azure.GetChatClient(options.AzureOpenAiDeployment).AsIChatClient();
-            }
+                {
+                    var key = secrets.TryGet("azure-openai-api-key");
+                    var endpoint = new Uri(options.AzureOpenAiEndpoint);
+                    var azure = !string.IsNullOrEmpty(key)
+                        ? new AzureOpenAIClient(endpoint, new AzureKeyCredential(key))
+                        : new AzureOpenAIClient(endpoint, new DefaultAzureCredential());
+                    return azure.GetChatClient(options.AzureOpenAiDeployment).AsIChatClient();
+                }
             default:
                 return null;
         }

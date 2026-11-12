@@ -26,6 +26,14 @@ public sealed class ScreeningOptions
     public string MondayOAuthScopes { get; set; } = "boards:read boards:write updates:write users:read assets:read webhooks:write";
     public string PublicUrl { get; set; } = "http://localhost:8080";
     public string XcoEscalationUserId { get; set; } = ""; // Rethabile's Monday user id
+    /// <summary>Monday user ids that may decide an EXCO flag on the item (the Slack-down route). Rethabile is always included.</summary>
+    public string MondayExcoApproverIds { get; set; } = "";
+    /// <summary>The screening forms copied into a new folder (session 2): SharePoint paths, empty = not copied. [confirm]</summary>
+    public string ScreeningFormRooftopPath { get; set; } = "";
+    public string ScreeningFormGroundMountPath { get; set; } = "";
+    /// <summary>A screening that has waited this long, or whose due date is this close, is raised on the item (session 2).</summary>
+    public int StaleAfterDays { get; set; } = 7;
+    public int DueSoonDays { get; set; } = 3;
 
     // Microsoft Graph and SharePoint (Sites.Selected)
     public string GraphTenantId { get; set; } = "";
@@ -55,6 +63,10 @@ public sealed class ScreeningOptions
     public string CosmosContainer { get; set; } = "checkpoints";
 
     public string KeyVaultUrl { get; set; } = "";
+
+    public IReadOnlyList<string> MondayExcoApprovers =>
+        new[] { XcoEscalationUserId }.Concat(MondayExcoApproverIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(x => x.Length > 0).Distinct().ToList();
 
     public IReadOnlySet<string> ExcoApprovers =>
         ExcoApproverSlackIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();

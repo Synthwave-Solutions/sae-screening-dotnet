@@ -56,7 +56,7 @@ public sealed class SharePointClient(HttpClient http, ScreeningOptions options, 
 
     public async Task<(string Path, string Url)> CreateScreeningFolderAsync(string siteName, string siteId, CancellationToken ct = default)
     {
-        var name = $"{siteName} {siteId}".Trim();
+        var name = SharePointPaths.SafeName($"{siteName} {siteId}".Trim());
         var basePath = options.SharePointScreeningsPath.Trim('/');
         var folder = await CreateAsync(basePath, name, ct);
         foreach (var sub in Subfolders) await CreateAsync($"{basePath}/{name}", sub, ct);
@@ -66,7 +66,8 @@ public sealed class SharePointClient(HttpClient http, ScreeningOptions options, 
     /// <summary>Small files (under 4 MB). Larger files need an upload session.</summary>
     public async Task<string> UploadAsync(string folderPath, string fileName, byte[] content, CancellationToken ct = default)
     {
-        using var req = await RequestAsync(HttpMethod.Put, $"{DriveRoot}:/{Escape(folderPath + "/" + fileName)}:/content", ct);
+        var target = SharePointPaths.Checked(folderPath) + "/" + SharePointPaths.SafeName(fileName);
+        using var req = await RequestAsync(HttpMethod.Put, $"{DriveRoot}:/{Escape(target)}:/content", ct);
         req.Content = new ByteArrayContent(content);
         using var r = await http.SendAsync(req, ct);
         r.EnsureSuccessStatusCode();
@@ -75,7 +76,7 @@ public sealed class SharePointClient(HttpClient http, ScreeningOptions options, 
 
     public async Task<byte[]> ReadAsync(string folderPath, string fileName, CancellationToken ct = default)
     {
-        using var req = await RequestAsync(HttpMethod.Get, $"{DriveRoot}:/{Escape(folderPath + "/" + fileName)}:/content", ct);
+        using var req = await RequestAsync(HttpMethod.Get, $"{DriveRoot}:/{Escape(SharePointPaths.Checked(folderPath + "/" + fileName))}:/content", ct);
         using var r = await http.SendAsync(req, ct);
         if (r.StatusCode == HttpStatusCode.NotFound) throw new FileNotFoundException($"{folderPath}/{fileName}");
         r.EnsureSuccessStatusCode();
@@ -95,7 +96,8 @@ public sealed class SharePointClient(HttpClient http, ScreeningOptions options, 
 
     public bool Allowed(string path)
     {
-        var p = path.Trim('/');
+        if (!SharePointPaths.IsSafe(path)) return false; // ".." could otherwise climb out of a research root
+        var p = SharePointPaths.Checked(path);
         return options.ResearchRoots.Any(r => p == r || p.StartsWith(r + "/", StringComparison.Ordinal));
     }
 

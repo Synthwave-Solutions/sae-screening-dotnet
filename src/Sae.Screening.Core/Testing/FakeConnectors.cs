@@ -19,6 +19,10 @@ public sealed class FakeWorld : IMonday, ISharePoint, ISlack, ISearchWorks, IWeb
     public List<(string Kind, string Ts, string Text, string? ScreeningId)> SlackLog { get; } = [];
     public Dictionary<string, List<SlackMessage>> SlackThreads { get; } = new();
     public bool SlackDown { get; set; }
+    /// <summary>Uploads whose path contains this text fail (a SharePoint outage), until cleared.</summary>
+    public string? FailUploadsContaining { get; set; }
+    /// <summary>Slack thread timestamps whose replies cannot be read.</summary>
+    public HashSet<string> BrokenThreads { get; } = [];
     public Dictionary<string, NamedFile> SearchWorksResults { get; } = new(); // "search:registration" or registration
     public Dictionary<string, List<WebResult>> Web { get; } = new(); // keyword -> results
     public Dictionary<string, string> WebPages { get; } = new();
@@ -44,11 +48,15 @@ public sealed class FakeWorld : IMonday, ISharePoint, ISlack, ISearchWorks, IWeb
     // SharePoint
     public Task<(string Path, string Url)> CreateScreeningFolderAsync(string siteName, string siteId, CancellationToken ct = default)
     {
-        var path = $"Environmental Screenings/{siteName} {siteId}".Trim();
+        var path = $"Environmental Screenings/{SharePointPaths.SafeName($"{siteName} {siteId}".Trim())}";
         return Task.FromResult((path, $"https://sharepoint.local/{path}"));
     }
     public Task<string> UploadAsync(string folderPath, string fileName, byte[] content, CancellationToken ct = default)
-    { Files[$"{folderPath}/{fileName}"] = content; return Task.FromResult($"https://sharepoint.local/{folderPath}/{fileName}"); }
+    {
+        if (FailUploadsContaining is { } f && $"{folderPath}/{fileName}".Contains(f)) throw new HttpRequestException("SharePoint 503");
+        var key = $"{SharePointPaths.Checked(folderPath)}/{SharePointPaths.SafeName(fileName)}";
+        Files[key] = content; return Task.FromResult($"https://sharepoint.local/{key}");
+    }
     public Task<byte[]> ReadAsync(string folderPath, string fileName, CancellationToken ct = default) =>
         Files.TryGetValue($"{folderPath}/{fileName}", out var b) ? Task.FromResult(b) : throw new FileNotFoundException($"{folderPath}/{fileName}");
     public Task<IReadOnlyList<string>> ListAsync(string folderPath, CancellationToken ct = default)
@@ -80,7 +88,7 @@ public sealed class FakeWorld : IMonday, ISharePoint, ISlack, ISearchWorks, IWeb
     public Task UploadAsync(string threadTs, string fileName, byte[] content, string comment = "", CancellationToken ct = default)
     { SlackLog.Add(("file", threadTs, fileName, null)); return Task.CompletedTask; }
     public Task<IReadOnlyList<SlackMessage>> RepliesAsync(string threadTs, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<SlackMessage>>(SlackThreads.TryGetValue(threadTs, out var l) ? l.ToList() : []);
+        BrokenThreads.Contains(threadTs) ? throw new HttpRequestException("thread_not_found") : Task.FromResult<IReadOnlyList<SlackMessage>>(SlackThreads.TryGetValue(threadTs, out var l) ? l.ToList() : []);
     public Task<string?> ScreeningForThreadAsync(string threadTs, CancellationToken ct = default) =>
         Task.FromResult(SlackLog.FirstOrDefault(m => m.Kind == "flag" && m.Ts == threadTs).ScreeningId);
     public Task<string> UserNameAsync(string userId, CancellationToken ct = default) =>

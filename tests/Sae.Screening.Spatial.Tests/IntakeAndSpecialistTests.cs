@@ -18,24 +18,43 @@ public class IntakeTests
     }
 
     [Fact]
-    public void RooftopNeedsItsOwnFields()
+    public void A_point_is_fine_for_a_rooftop_but_not_for_a_ground_mount() // R-007
     {
         var f = Fixtures.Fields();
         f["screening_type"] = "rooftop";
-        f.Remove("building_age");
-        var r = IntakeTriage.Check(f, new("site.kml", Fixtures.Kml));
-        Assert.Equal(["building_age"], r.Missing);
+        var roof = IntakeTriage.Check(f, new("pin.kml", Fixtures.PointKml));
+        Assert.Empty(roof.Missing);
+        Assert.StartsWith("POINT", roof.SiteWkt);
+        f["screening_type"] = "ground_mount";
+        Assert.Contains(IntakeTriage.Check(f, new("pin.kml", Fixtures.PointKml)).Missing, m => m.Contains("polygon"));
     }
 
     [Fact]
-    public void SessionThreeFieldsAreRequired()
+    public void A_missing_contract_type_does_not_block_but_a_missing_footprint_does() // R-005
     {
         var f = Fixtures.Fields();
         f.Remove("contract_type");
         f.Remove("project_description");
-        var r = IntakeTriage.Check(f, new("site.kml", Fixtures.Kml));
-        Assert.Contains("contract_type", r.Missing);
-        Assert.Contains("project_description", r.Missing);
+        Assert.Empty(IntakeTriage.Check(f, new("site.kml", Fixtures.Kml)).Missing);
+        f.Remove("footprint");
+        Assert.Equal(["footprint"], IntakeTriage.Check(f, new("site.kml", Fixtures.Kml)).Missing);
+    }
+
+    [Fact] // review: an unclosed or self-intersecting ring is missing information, never a crash
+    public void A_broken_polygon_is_missing_information()
+    {
+        var bowtie = System.Text.Encoding.UTF8.GetBytes("""
+            <kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>
+            21.25,-28.45,0 21.26,-28.46,0 21.26,-28.45,0 21.25,-28.46,0 21.25,-28.45,0
+            </coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>
+            """);
+        Assert.Contains(IntakeTriage.Check(Fixtures.Fields(), new("bowtie.kml", bowtie)).Missing, m => m.Contains("not valid"));
+        var open = System.Text.Encoding.UTF8.GetBytes("""
+            <kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><Polygon><outerBoundaryIs><LinearRing><coordinates>
+            21.25,-28.45,0 21.26,-28.45,0 21.26,-28.46,0
+            </coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>
+            """);
+        Assert.Contains(IntakeTriage.Check(Fixtures.Fields(), new("open.kml", open)).Missing, m => m.StartsWith("spatial_data"));
     }
 
     [Fact]

@@ -18,12 +18,47 @@ public class ComplianceAgentTests
     }
 
     [Fact]
-    public async Task Name_match_without_registration_is_a_note_not_a_flag()
+    public async Task A_different_registration_number_is_another_company_so_a_note()
+    {
+        var run = await ComplianceAgent.RunAsync([Client("Acme Solar", "2020/2/07")],
+            new StaticKycHits(new KycHit("Acme Solar", "sanctions", "SW p.1", Registration: "2019/9/07")));
+        Assert.Equal("clear", run.Status);
+        Assert.Equal("note", run.Findings[0].Severity);
+    }
+
+    [Fact] // review: a sanctions hit must never come out clear just because the report omits the number
+    public async Task A_sanctions_hit_without_a_registration_number_fails_closed()
     {
         var run = await ComplianceAgent.RunAsync([Client("Acme Solar", "2020/2/07")],
             new StaticKycHits(new KycHit("Acme Solar", "sanctions", "SW p.1")));
-        Assert.Equal("clear", run.Status);
-        Assert.Equal("note", run.Findings[0].Severity);
+        Assert.Equal("flag", run.Status);
+        Assert.Contains("to confirm", run.Findings[0].Detail);
+        var legal = await ComplianceAgent.RunAsync([Client("Acme Solar", "2020/2/07")],
+            new StaticKycHits(new KycHit("Acme Solar", "legal", "SW p.2")));
+        Assert.Equal("note", legal.Findings[0].Severity); // only sanctions and embargoes fail closed
+    }
+
+    [Theory] // review: registration formats in SearchWorks reports
+    [InlineData("K2020/000001/07")]
+    [InlineData("2020-000001-07")]
+    [InlineData("2020/000001/7")]
+    [InlineData("2020 / 000001 / 07")]
+    public async Task Registration_formats_match(string reported)
+    {
+        var run = await ComplianceAgent.RunAsync([Client("Acme Solar", "2020/000001/07")],
+            new StaticKycHits(new KycHit("Acme Solar", "sanctions", "SW p.1", Registration: reported)));
+        Assert.Equal("flag", run.Status);
+    }
+
+    [Fact] // review: the issue that goes to Monday, Slack and the state carries no KYC details
+    public async Task The_issue_has_categories_and_counts_only()
+    {
+        var run = await ComplianceAgent.RunAsync([Client("Acme Solar", "2020/2/07")],
+            new StaticKycHits(new KycHit("Acme Solar", "legal", "SW p.4", "2020/2/07", "Director Jan van der Merwe sequestrated 2024")),
+            project: new Project { ContractType = "PPA" });
+        Assert.Equal("flag", run.Status);
+        Assert.DoesNotContain("Merwe", run.Issue);
+        Assert.Contains("legal (1)", run.Issue);
     }
 
     [Fact]
@@ -146,7 +181,9 @@ public class ComplianceAgentTests
         var run = await ComplianceAgent.RunAsync([Client("Highveld Brewery", "1")]);
         var fields = new Dictionary<string, string>
         {
-            ["company_name"] = "Highveld Brewery", ["contract_type"] = "PPA", ["project_description"] = "rooftop PV",
+            ["company_name"] = "Highveld Brewery",
+            ["contract_type"] = "PPA",
+            ["project_description"] = "rooftop PV",
         };
         var doc = ComplianceDocument.Build(run, fields);
         var text = TextExtract.ToText(doc, "x.docx");
@@ -185,5 +222,38 @@ public class ComplianceAgentTests
         Assert.Equal("flag", run.Status);
         Assert.Equal("reasons", run.Reasons);
         Assert.Contains("clears forest", run.Findings[0].Detail);
+    }
+}
+
+public class ComplianceReviewTests
+{
+    [Fact] // finding 12: online research text never raises an exclusion flag by keyword
+    public async Task Researched_activities_never_flag_by_keyword()
+    {
+        var project = new Project { Description = "PV for a packhouse", ResearchedActivities = "We found no evidence that the company operates a brewery or winery." };
+        var run = await ComplianceAgent.RunAsync([new Entity("client", "Acme Fruit", "2020/2/07")], new NoKycHits(), project: project);
+        Assert.Equal("clear", run.Status);
+    }
+
+    [Fact] // finding 20: "No record" clears its own line, not the whole page
+    public void No_record_clears_its_line_not_the_page()
+    {
+        var hits = SearchWorksReport.KeywordScan(["Sanctions: listed on the OFAC SDN list\nJudgments: No record found."], "Acme", "SW.pdf", "2020/2/07");
+        Assert.Contains(hits, h => h.Category == "sanctions");
+    }
+
+    [Fact] // finding 7: names compare without legal suffixes and punctuation
+    public void Names_compare_without_suffixes() =>
+        Assert.Equal(ReportKyc.NormName("Example Agri (Pty) Ltd"), ReportKyc.NormName("EXAMPLE AGRI PTY LTD"));
+
+    [Fact] // finding 7: a hit on a director or an unmatched name is never dropped
+    public async Task An_unmatched_name_still_reaches_the_client()
+    {
+        var world = new Sae.Screening.Core.Testing.FakeWorld();
+        world.Files["S/04 Compliance/SearchWorks report.txt"] = System.Text.Encoding.UTF8.GetBytes(
+            "Director J Smith: sanctions listing on the OFAC SDN list");
+        var kyc = new ReportKyc(world.AsConnectors(), "S/04 Compliance", [new Entity("client", "Example Agri (Pty) Ltd", "2020/2/07")], null);
+        var hits = await kyc.CheckAsync(new Entity("client", "Example Agri (Pty) Ltd", "2020/2/07"));
+        Assert.Contains(hits, h => h.Category == "sanctions");
     }
 }

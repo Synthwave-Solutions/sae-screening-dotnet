@@ -53,10 +53,11 @@ public static class ComplianceAgent
         var findings = new List<Finding>();
         var seen = new HashSet<(string, string)>();
 
+        var requestText = project?.AsText(includeResearch: false) ?? "";
         foreach (var crit in annexure.Criteria) // deterministic: keywords the list owner wrote into the criterion
             foreach (var entity in entities.Where(e => rules.ApplyTo.Contains(e.Role)))
             {
-                var haystack = $"{entity.Name} {entity.Activity} {projectText}";
+                var haystack = $"{entity.Name} {entity.Activity} {requestText}";
                 var term = crit.Keywords.FirstOrDefault(k => Matches(haystack, k));
                 if (term is null) continue;
                 findings.Add(new Finding("exclusion", "flag", entity.Name, $"matches '{term}' under criterion {crit.Id}: {crit.Text}",
@@ -101,7 +102,10 @@ public static class ComplianceAgent
 
     private static bool IsUrl(string s) => s.StartsWith("http://") || s.StartsWith("https://");
 
-    private static string Norm(string? s) => (s ?? "").Replace(" ", "");
+    /// <summary>Registration numbers compared by their number groups: "K2020/000001/07", "2020-000001-07" and
+    /// "2020/000001/7" are the same company.</summary>
+    public static string NormRegistration(string? s) =>
+        string.Join("/", System.Text.RegularExpressions.Regex.Matches(s ?? "", @"\d+").Select(m => m.Value.TrimStart('0') is { Length: > 0 } v ? v : "0"));
 
     public static async Task<List<Finding>> KycCheckAsync(IReadOnlyList<Entity> entities, ComplianceRules rules,
         IReadOnlyList<IKycProvider> providers, string contract = "unknown", CancellationToken ct = default)
@@ -128,12 +132,16 @@ public static class ComplianceAgent
                             continue;
                         }
                     }
-                    else // report: the registration number must match
+                    else // report: a different registration number means another company; a missing one fails closed
                     {
-                        confirmed = !rules.Kyc.RequireIdentifierMatch ||
-                            (!string.IsNullOrEmpty(hit.Registration) && !string.IsNullOrEmpty(entity.Registration) &&
-                             Norm(hit.Registration) == Norm(entity.Registration));
-                        why = confirmed ? "" : ", name match without a matching registration number";
+                        var hitReg = NormRegistration(hit.Registration);
+                        var ownReg = NormRegistration(entity.Registration);
+                        var unknown = hitReg.Length == 0 || ownReg.Length == 0;
+                        var always = rules.Kyc.AlwaysFlag.Contains(hit.Category);
+                        confirmed = !rules.Kyc.RequireIdentifierMatch || hitReg == ownReg || (unknown && always);
+                        why = confirmed
+                            ? (unknown && rules.Kyc.RequireIdentifierMatch ? ", registration number not in the report: to confirm" : "")
+                            : unknown ? ", name match without a registration number" : ", name match with a different registration number";
                     }
                     var weighs = flagCats.Contains(hit.Category);
                     var severity = confirmed && weighs ? "flag" : "note";
@@ -145,13 +153,19 @@ public static class ComplianceAgent
     }
 
     // ---- the verdict ----------------------------------------------------------------------------------
+    /// <summary>The issue for Monday, Slack and the workflow state (ADR-41): categories and counts only. The KYC
+    /// details stay in the check document; the Annexure A criterion text is not personal and may be named.</summary>
     private static string Issue(IReadOnlyList<Finding> findings)
     {
         var flags = findings.Where(f => f.Severity == "flag").ToList();
         if (flags.Count == 0) return "";
-        var kinds = flags.Select(f => f.Kind == "kyc" ? $"{f.Kind} ({f.Category})" : "exclusion").Distinct().OrderBy(x => x);
-        var first = flags[0].Detail;
-        return $"{flags.Count} flag(s): {string.Join(", ", kinds)}. " + (first.Length > 240 ? first[..240] : first);
+        var parts = new List<string>();
+        var exclusions = flags.Where(f => f.Kind == "exclusion").Select(f => f.CriterionId).Distinct().ToList();
+        if (exclusions.Count > 0)
+            parts.Add($"exclusion: Annexure A criterion {string.Join(", ", exclusions)}");
+        var kyc = flags.Where(f => f.Kind == "kyc").GroupBy(f => f.Category).Select(g => $"{g.Key} ({g.Count()})").ToList();
+        if (kyc.Count > 0) parts.Add($"KYC: {string.Join(", ", kyc)}");
+        return $"{flags.Count} flag(s), {string.Join("; ", parts)}. Details in the check document.";
     }
 
     private static string TemplateReasons(string status, IReadOnlyList<Finding> findings, Annexure annexure, bool kycRan,
@@ -193,7 +207,8 @@ public static class ComplianceAgent
         {
             var prompt = Resources.Fill(Resources.Text("compliance", "prompts", "verdict.md"), new Dictionary<string, string>
             {
-                ["status"] = status.ToUpperInvariant(), ["contract_type"] = contract.Replace('_', ' '),
+                ["status"] = status.ToUpperInvariant(),
+                ["contract_type"] = contract.Replace('_', ' '),
                 ["checks"] = "exclusion" + (kycRan ? ", KYC" : $" (KYC skipped: {kycReason})"),
                 ["version"] = annexure.Version,
                 ["findings"] = findings.Count == 0 ? "(none)" : string.Join("\n",
@@ -238,9 +253,14 @@ public static class ComplianceAgent
         string F(string k) => fields.GetValueOrDefault(k) ?? "";
         return new Project
         {
-            SiteName = F("site_name"), SiteId = F("site_id"), Description = F("project_description"),
-            ProjectType = F("project_type"), Location = F("location"), ScreeningType = F("screening_type"),
-            ContractType = F("contract_type"), Funder = F("funder"),
+            SiteName = F("site_name"),
+            SiteId = F("site_id"),
+            Description = F("project_description"),
+            ProjectType = F("project_type"),
+            Location = F("location"),
+            ScreeningType = F("screening_type"),
+            ContractType = F("contract_type"),
+            Funder = F("funder"),
         };
     }
 

@@ -10,8 +10,12 @@ public class ComplianceServiceTests
 {
     private static Dictionary<string, string> Fields() => new()
     {
-        ["company_name"] = "Acme Solar", ["company_registration"] = "2020/2/07", ["contract_type"] = "PPA",
-        ["site_name"] = "F", ["site_id"] = "1", ["project_description"] = "packhouse PV",
+        ["company_name"] = "Acme Solar",
+        ["company_registration"] = "2020/2/07",
+        ["contract_type"] = "PPA",
+        ["site_name"] = "F",
+        ["site_id"] = "1",
+        ["project_description"] = "packhouse PV",
     };
 
     [Fact]
