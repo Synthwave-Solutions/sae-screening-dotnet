@@ -1,0 +1,23 @@
+flowchart TD
+  A[Requesting department fills the Monday intake form] --> B[Item lands on the screening board]
+  B --> C[Intake check: site ID, site geometry, project type, contract type, reps]
+  C --> Q{Complete?}
+  Q -- Missing or wrong --> Q1[Agent tags the sales or engineering rep on the item, cc the env rep]
+  Q1 -. reply on the item .-> C
+  Q -- Yes --> H[Daily huddle: a person assigns the environmental rep]
+  H --> F[Agent creates the SharePoint folder: site name and site ID, subfolders, screening form]
+  F --> PLAN[Agent writes the screening plan as a Word document]
+  PLAN --> REV{Env rep review}
+  REV -- Edits in place, asks for changes --> PLAN
+  REV -- Go-ahead --> N([Part 2: Compliance and KYC])
+  class A,B,C,Q1,F,PLAN proc;
+  class Q,REV dec;
+  class H wait;
+  class N term;
+  classDef proc fill:#eef3f8,stroke:#0071B5,stroke-width:1.5px,color:#26323c;
+  classDef dec fill:#ffffff,stroke:#C82012,stroke-width:1.5px,color:#26323c;
+  classDef gate fill:#fdecea,stroke:#C82012,stroke-width:1.2px,color:#C82012;
+  classDef wait fill:#fff6e0,stroke:#9a6b00,stroke-width:1.5px,color:#7a5500;
+  classDef term fill:#0071B5,stroke:#0071B5,color:#ffffff;
+  classDef later fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.4px,stroke-dasharray:5 4,color:#5f6b76;
+  classDef ext fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.2px,color:#26323c;

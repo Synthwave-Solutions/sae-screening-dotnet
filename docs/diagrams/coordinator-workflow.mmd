@@ -1,0 +1,31 @@
+flowchart TD
+  S([Monday webhook: new item. Every request port is checkpointed to file or Cosmos DB and resumes days later]) --> I[intake_check]
+  I -- missing --> RI[request_info: tag sales or engineering rep]
+  RI --> P1[/request port: missing_info/]
+  P1 --> I
+  I -- complete --> AS[assign: is the env rep on the item]
+  AS -- unassigned --> P2[/request port: assignment, set in the daily huddle/]
+  P2 --> AS
+  AS -- assigned --> PR[provision: SharePoint folder, subfolders, form]
+  PR --> PL[plan: Word document from the brain dump knowledge]
+  PL --> P3[/request port: plan_approval, env rep only/]
+  P3 -- changes --> PL
+  P3 -- approved --> CF[compliance_first]
+  CF -- flag --> P4[/request port: xco_decision, Slack thread, Monday or 10 min poll/]
+  P4 --> RD{record_decision}
+  RD -- not compliant --> CL([close_not_compliant])
+  RD -- exception --> DG
+  CF -- clear --> DG[delegate: Spatial Analysis, DFFE]
+  DG --> CO[compose: fact check, report, Screening result.json]
+  CO --> DL([deliver: Monday, summary to requester])
+  class I,RI,AS,PR,PL,CF,DG,CO proc;
+  class RD dec;
+  class P1,P2,P3,P4 wait;
+  class S,CL,DL term;
+  classDef proc fill:#eef3f8,stroke:#0071B5,stroke-width:1.5px,color:#26323c;
+  classDef dec fill:#ffffff,stroke:#C82012,stroke-width:1.5px,color:#26323c;
+  classDef gate fill:#fdecea,stroke:#C82012,stroke-width:1.2px,color:#C82012;
+  classDef wait fill:#fff6e0,stroke:#9a6b00,stroke-width:1.5px,color:#7a5500;
+  classDef term fill:#0071B5,stroke:#0071B5,color:#ffffff;
+  classDef later fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.4px,stroke-dasharray:5 4,color:#5f6b76;
+  classDef ext fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.2px,color:#26323c;

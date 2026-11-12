@@ -14,7 +14,7 @@ parent company. It writes one check document, updates Monday, and on a flag brin
 ```
 approved plan
   -> exclusion check (Annexure A, versioned)          specialists/compliance/agent.py exclusion_check
-  -> KYC check, if needed                             agent.kyc_check
+  -> KYC check, every screening (C-06)                agent.kyc_check
        SearchWorks report: THE KYC check (PDF in 04 Compliance, or the API after sign-off)   searchworks.py
        online research, supplementary: notes only (ADR-47)                                  research.py
   (exclusion check is helped by online research into what the company does, and by supplementary criteria

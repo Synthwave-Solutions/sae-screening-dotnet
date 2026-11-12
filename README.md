@@ -93,6 +93,7 @@ Secrets in Key Vault only, read with the managed identity: `monday-client-secret
 | [`docs/exco-guide.md`](docs/exco-guide.md) | EXCO: deciding a compliance flag in the Slack thread |
 | [`docs/testing.md`](docs/testing.md) | The test suites and what they prove |
 | [`docs/requirements.md`](docs/requirements.md), [`docs/traceability.md`](docs/traceability.md) | The 155 requirements from the meetings and where each is tested |
+| [`docs/user-stories.md`](docs/user-stories.md) | Jobs to be done, user stories and flowcharts per agent ([`docs/diagrams`](docs/diagrams)) |
 | [`docs/compliance-kyc.md`](docs/compliance-kyc.md), [`docs/spatial.md`](docs/spatial.md) | The two specialists designed in session 3 |
 | [`docs/adr/README.md`](docs/adr/README.md) | The decision log, ADR-01 to ADR-66 |
 

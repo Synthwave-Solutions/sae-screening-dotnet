@@ -1,0 +1,36 @@
+flowchart TD
+  A[Plan approved] --> B[Load Annexure A from SharePoint, versioned]
+  B --> E[Exclusion check: project and company activities against Annexure A]
+  E -. clarify what the company does .-> W[Online research: Tavily, SharePoint, notes only]
+  A --> K[KYC check on the client and parent company]
+  K --> SW[SearchWorks report: PDF in 04 Compliance, or the API after sign-off]
+  K -. supplementary .-> W
+  SW --> M{Same reg. no.?}
+  M -- Yes --> FL[Finding counts]
+  M -- No number known, sanctions or embargo --> FL2[Finding to confirm by a person]
+  M -- Different company --> N[Note only]
+  E --> V
+  FL --> V
+  FL2 --> V
+  N --> V
+  W --> V{Verdict}
+  V -- clear or flag, weighed by contract type --> D[Check document in 04 Compliance, personal data redacted elsewhere]
+  D --> MO[Monday: note with link, compliance column]
+  MO --> VQ{Flag?}
+  VQ -- No --> C([Continue to Spatial and DFFE])
+  VQ -- Yes --> X[Flagged lane, Rethabile tagged, EXCO Slack message: contract type, project, issue, document]
+  X --> XD{EXCO}
+  XD -- Any okay --> EXC[Exception logged: who, when, grounds] --> C
+  XD -- No --> NC([Finished: not compliant])
+  class A,B,E,K,SW,FL,N,D,MO,X,EXC proc;
+  class M,V,VQ,XD dec;
+  class FL2 gate;
+  class W later;
+  class C,NC term;
+  classDef proc fill:#eef3f8,stroke:#0071B5,stroke-width:1.5px,color:#26323c;
+  classDef dec fill:#ffffff,stroke:#C82012,stroke-width:1.5px,color:#26323c;
+  classDef gate fill:#fdecea,stroke:#C82012,stroke-width:1.2px,color:#C82012;
+  classDef wait fill:#fff6e0,stroke:#9a6b00,stroke-width:1.5px,color:#7a5500;
+  classDef term fill:#0071B5,stroke:#0071B5,color:#ffffff;
+  classDef later fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.4px,stroke-dasharray:5 4,color:#5f6b76;
+  classDef ext fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.2px,color:#26323c;

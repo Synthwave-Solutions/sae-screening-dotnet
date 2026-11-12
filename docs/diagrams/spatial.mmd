@@ -1,0 +1,24 @@
+flowchart TD
+  A([Compliance clear or EXCO exception]) --> G[Read the site: KML, shapefile or WKT; a point is accepted for a rooftop. An invalid file is caught at intake]
+  G --> PJ[Project to UTM and find the province]
+  PJ --> L[Select the layers: national plus the site's province, from the catalogue]
+  L --> O{Per layer: overlap or within the buffer?}
+  O -- No --> NO[Layer marked: no]
+  O -- Yes --> AT[Read the attribute that matters per hit, for example CBA or ESA, which river]
+  AT --> RK[Risk from the attribute rules, Appendix B triggers]
+  NO --> DOC
+  RK --> DOC[Spatial findings document in 02 Spatial: yes or no per layer, attribute, risk]
+  DOC --> HI{High risk?}
+  HI -- Yes --> OS[Focus of the on-site investigation, never a stop]
+  HI -- No --> NX([To fact check and report])
+  OS --> NX
+  class G,PJ,L,NO,AT,RK,DOC,OS proc;
+  class O,HI dec;
+  class A,NX term;
+  classDef proc fill:#eef3f8,stroke:#0071B5,stroke-width:1.5px,color:#26323c;
+  classDef dec fill:#ffffff,stroke:#C82012,stroke-width:1.5px,color:#26323c;
+  classDef gate fill:#fdecea,stroke:#C82012,stroke-width:1.2px,color:#C82012;
+  classDef wait fill:#fff6e0,stroke:#9a6b00,stroke-width:1.5px,color:#7a5500;
+  classDef term fill:#0071B5,stroke:#0071B5,color:#ffffff;
+  classDef later fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.4px,stroke-dasharray:5 4,color:#5f6b76;
+  classDef ext fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.2px,color:#26323c;

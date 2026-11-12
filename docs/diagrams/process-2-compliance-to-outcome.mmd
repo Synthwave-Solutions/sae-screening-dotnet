@@ -1,0 +1,22 @@
+flowchart TD
+  P([Plan approved]) --> CK[Compliance and KYC: exclusion check and KYC check, every screening]
+  CK --> CKQ{Verdict}
+  CKQ -- Flag --> X[Item to the flagged lane, Rethabile tagged, case posted in the EXCO Slack channel]
+  X --> XQ{EXCO}
+  XQ -- Exception, grounds logged --> SP
+  XQ -- Not compliant --> KZ([Finished: not compliant])
+  CKQ -- Clear --> SP[Spatial Analysis, DFFE for ground mount]
+  SP --> FC[Fact check and report composition]
+  FC --> R[Env and land reps review and finalise in SharePoint]
+  R --> K([Outcome summary to the requester: costing inputs, high risks, go or conditional])
+  class CK,SP,FC,R proc;
+  class CKQ,XQ dec;
+  class X wait;
+  class P,K,KZ term;
+  classDef proc fill:#eef3f8,stroke:#0071B5,stroke-width:1.5px,color:#26323c;
+  classDef dec fill:#ffffff,stroke:#C82012,stroke-width:1.5px,color:#26323c;
+  classDef gate fill:#fdecea,stroke:#C82012,stroke-width:1.2px,color:#C82012;
+  classDef wait fill:#fff6e0,stroke:#9a6b00,stroke-width:1.5px,color:#7a5500;
+  classDef term fill:#0071B5,stroke:#0071B5,color:#ffffff;
+  classDef later fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.4px,stroke-dasharray:5 4,color:#5f6b76;
+  classDef ext fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.2px,color:#26323c;

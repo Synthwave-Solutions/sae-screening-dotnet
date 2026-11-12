@@ -1,0 +1,49 @@
+flowchart TB
+  subgraph MON[Monday.com]
+    F[Intake form] --> BD[Screening board]
+  end
+  subgraph AZ[Solar Africa Azure tenant]
+    direction TB
+    subgraph CA[Azure Container App]
+      API[ASP.NET Core API: webhooks, OAuth, jobs] --> WF[Agent Framework workflow: the Coordinator]
+      WF --> SPEC[Specialists: Compliance and KYC, Spatial]
+    end
+    COS[(Cosmos DB: checkpoints, index)]
+    AF[(Azure Files: 7 GB layers)]
+    KV[Key Vault]
+    LLM[Foundry: Claude, fallback Azure OpenAI]
+    DEVOPS[Azure DevOps pipeline] --> CA
+  end
+  subgraph M365[Microsoft 365]
+    SPO[SharePoint: screening folders, Annexure A, layers]
+  end
+  subgraph EXT[External]
+    SWK[SearchWorks]
+    TV[Tavily web search]
+    SL[Slack: EXCO channel]
+    DFFE[DFFE screening tool]
+  end
+  BD -- webhook --> API
+  WF -- GraphQL via OAuth app: notes, lanes, mentions --> BD
+  WF --> COS
+  SPEC --> AF
+  CA --> KV
+  WF --> LLM
+  SPEC --> LLM
+  WF -- Graph, Sites.Selected --> SPO
+  SPEC --> SWK
+  SPEC -. governance review .-> TV
+  WF --> SL
+  SL -- thread replies --> API
+  SPEC -. later .-> DFFE
+  class F,BD,API,WF,SPEC,KV,LLM,DEVOPS,SPO proc;
+  class COS,AF ext;
+  class SWK,TV,SL ext;
+  class DFFE later;
+  classDef proc fill:#eef3f8,stroke:#0071B5,stroke-width:1.5px,color:#26323c;
+  classDef dec fill:#ffffff,stroke:#C82012,stroke-width:1.5px,color:#26323c;
+  classDef gate fill:#fdecea,stroke:#C82012,stroke-width:1.2px,color:#C82012;
+  classDef wait fill:#fff6e0,stroke:#9a6b00,stroke-width:1.5px,color:#7a5500;
+  classDef term fill:#0071B5,stroke:#0071B5,color:#ffffff;
+  classDef later fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.4px,stroke-dasharray:5 4,color:#5f6b76;
+  classDef ext fill:#f4f6f8,stroke:#9aa7b2,stroke-width:1.2px,color:#26323c;
