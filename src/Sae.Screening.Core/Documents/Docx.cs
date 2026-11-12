@@ -50,7 +50,7 @@ public sealed class DocxBuilder
         ms.Write(docx);
         using (var doc = WordprocessingDocument.Open(ms, true))
         {
-            var body = doc.MainDocumentPart!.Document.Body!;
+            var body = doc.MainDocumentPart!.Document!.Body!;
             foreach (var e in extra._body) body.Append(e.CloneNode(true));
             doc.MainDocumentPart.Document.Save();
         }
@@ -84,7 +84,7 @@ public static class TextExtract
         if (name.EndsWith(".docx"))
         {
             using var doc = WordprocessingDocument.Open(new MemoryStream(content), false);
-            var body = doc.MainDocumentPart?.Document.Body;
+            var body = doc.MainDocumentPart?.Document?.Body;
             var parts = new List<string>();
             if (body != null)
             {

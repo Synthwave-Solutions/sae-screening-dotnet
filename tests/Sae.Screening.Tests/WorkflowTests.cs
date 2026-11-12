@@ -120,7 +120,7 @@ public class WorkflowTests
         Assert.Contains("tenant, not the client", log);
         var doc = w.Fake.Files.First(k => k.Key.EndsWith("Compliance and KYC check.docx")).Value;
         using var word = WordprocessingDocument.Open(new MemoryStream(doc), false);
-        Assert.Contains("EXCO member", word.MainDocumentPart!.Document.Body!.InnerText);
+        Assert.Contains("EXCO member", word.MainDocumentPart!.Document!.Body!.InnerText);
     }
 
     [Fact]

@@ -85,7 +85,7 @@ public class CoreTests
         Assert.Contains("1 | 2", text);
         var more = DocxBuilder.Append(doc, d => d.Heading("Decision").Paragraph("exception granted"));
         using var w = WordprocessingDocument.Open(new MemoryStream(more), false);
-        Assert.Contains("exception granted", w.MainDocumentPart!.Document.Body!.InnerText);
+        Assert.Contains("exception granted", w.MainDocumentPart!.Document!.Body!.InnerText);
         Assert.Contains("body text", w.MainDocumentPart.Document.Body.InnerText);
     }
 

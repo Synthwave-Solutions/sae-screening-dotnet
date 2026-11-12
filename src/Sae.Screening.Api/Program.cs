@@ -33,14 +33,12 @@ else
 }
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<ScreeningOptions>>().Value);
 
-builder.Services.AddSingleton<ILayerSource?>(sp =>
-{
-    var o = sp.GetRequiredService<ScreeningOptions>();
-    return o.LayersLocalPath.Length > 0 ? new ShapefileLayerSource(o.LayersLocalPath) : null;
-});
+// The screening layers on the Azure Files mount; without them the spatial step reports a stub (R-085).
+if (cfg["Screening:LayersLocalPath"] is { Length: > 0 } layersPath)
+    builder.Services.AddSingleton<ILayerSource>(new ShapefileLayerSource(layersPath));
 builder.Services.AddSingleton<IAuditSink, ConsoleAudit>();
 builder.Services.AddSingleton(sp => new Deps(sp.GetRequiredService<Connectors>(), sp.GetRequiredService<ScreeningOptions>(),
-    sp.GetRequiredService<ILlm>(), sp.GetService<ILayerSource?>(), sp.GetRequiredService<IAuditSink>()));
+    sp.GetRequiredService<ILlm>(), sp.GetService<ILayerSource>(), sp.GetRequiredService<IAuditSink>()));
 builder.Services.AddSingleton(sp => sp.GetRequiredService<Deps>().Compliance);
 
 // Checkpoints and the screening index: Cosmos DB in Azure, files locally.
