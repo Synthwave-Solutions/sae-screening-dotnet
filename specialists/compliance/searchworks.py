@@ -60,8 +60,9 @@ def keyword_scan(pages: list[str], entity_name: str, filename: str, registration
     hits = []
     for category, words in _KEYWORDS.items():
         for no, text in enumerate(pages, 1):
-            low = text.lower()
-            if any(re.search(rf"\b{re.escape(w)}", low) for w in words) and "no record" not in low:
+            # per line: "Judgments: No record found." clears that line, not the whole page
+            lines = [line for line in text.lower().splitlines() if "no record" not in line]
+            if any(re.search(rf"\b{re.escape(w)}", line) for line in lines for w in words):
                 hits.append(KycHit(entity_name, category, f"{filename} p.{no}", registration,
                                    summary=f"report mentions {category} terms, to be read by a person"))
                 break

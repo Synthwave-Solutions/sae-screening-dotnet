@@ -20,11 +20,12 @@ Specialist assessments identified
 """
 
 
-def test_intake_rooftop_needs_its_own_fields():
-    f = dict(FIELDS) | {"screening_type": "rooftop"}
-    del f["building_age"]
+def test_intake_a_missing_contract_type_does_not_block_but_a_missing_footprint_does():  # R-005
+    f = {k: v for k, v in FIELDS.items() if k not in ("contract_type", "project_description", "building_age")}
     out = intake_check(f, ("site.kml", KML))
-    assert out["missing"] == ["building_age"] and out["crs"] == "EPSG:32734"
+    assert out["missing"] == [] and out["crs"] == "EPSG:32734"
+    del f["footprint"]
+    assert intake_check(f, ("site.kml", KML))["missing"] == ["footprint"]
 
 
 def test_intake_point_and_unreadable_file():

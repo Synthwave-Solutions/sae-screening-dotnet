@@ -8,6 +8,7 @@ from urllib.parse import quote
 import httpx
 
 from connectors.auth import graph_credential
+from connectors.paths import checked, is_safe, safe_name
 
 GRAPH = "https://graph.microsoft.com/v1.0"
 SUBFOLDERS = ["01 Request", "02 Spatial", "03 DFFE", "04 Compliance", "05 Report"]  # [confirm with Gabby]
@@ -37,7 +38,7 @@ def _create(parent_path: str, name: str) -> dict:
 
 
 def create_screening_folder(site_name: str, site_id: str) -> tuple[str, str]:
-    name = f"{site_name} {site_id}".strip()
+    name = safe_name(f"{site_name} {site_id}".strip())
     folder = _create(_base_path(), name)
     for sub in SUBFOLDERS:
         _create(f"{_base_path()}/{name}", sub)
@@ -46,14 +47,14 @@ def create_screening_folder(site_name: str, site_id: str) -> tuple[str, str]:
 
 def upload_file(folder_path: str, filename: str, content: bytes) -> str:
     """Small files (< 4 MB). Larger files need an upload session."""
-    url = f"{_drive_root()}:/{quote(folder_path + '/' + filename)}:/content"
+    url = f"{_drive_root()}:/{quote(checked(folder_path) + '/' + safe_name(filename))}:/content"
     r = httpx.put(url, headers=_headers(), content=content, timeout=60)
     r.raise_for_status()
     return r.json()["webUrl"]
 
 
 def read_file(folder_path: str, filename: str) -> bytes:
-    url = f"{_drive_root()}:/{quote(folder_path + '/' + filename)}:/content"
+    url = f"{_drive_root()}:/{quote(checked(folder_path + '/' + filename))}:/content"
     r = httpx.get(url, headers=_headers(), timeout=60, follow_redirects=True)
     r.raise_for_status()
     return r.content
@@ -107,7 +108,9 @@ def research_roots() -> list[str]:
 
 
 def _allowed(path: str) -> bool:
-    p = path.strip("/")
+    if not is_safe(path):  # ".." could otherwise climb out of a research root
+        return False
+    p = checked(path)
     return any(p == r or p.startswith(r + "/") for r in research_roots())
 
 

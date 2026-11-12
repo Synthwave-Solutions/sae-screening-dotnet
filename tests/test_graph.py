@@ -52,7 +52,8 @@ def test_missing_information_asks_reps_and_waits(make, fields):
     assert waiting(graph) == "missing_info"
     assert fake.lanes["1"] == lanes.MISSING_INFO
     assert "company_registration" in fake.comments[0]["body"]
-    assert set(fake.comments[0]["mentions"]) == {"101", "102"}
+    assert set(fake.comments[0]["mentions"]) == {"101", "103"}  # R-009: KYC data from sales; the env rep informed
+    assert "From sales: company_registration" in fake.comments[0]["body"]
 
     fake.items["1"]["fields"]["company_registration"] = "2020/000001/07"
     graph.invoke(Command(resume={"fields": {}}), CFG)
@@ -159,7 +160,7 @@ def test_exco_okay_in_slack_is_logged_with_grounds_and_the_run_continues(make, f
     graph.invoke(Command(resume={"decision": "exception", "by": "EXCO member", "at": "2026-11-10T15:00",
                                  "grounds": "Go ahead: the brewery is a tenant, not the client", "channel": "slack"}), CFG)
     assert fake.lanes["1"] == lanes.DONE
-    log = next(c["body"] for c in fake.comments if c["body"].startswith("EXCO decision"))
+    log = next(c["body"] for c in fake.comments if c["body"].__contains__("EXCO decision"))
     assert "exception granted, by EXCO member" in log and "tenant, not the client" in log
     assert any(m["kind"] == "reply" and "continues" in m["text"] for m in fake.slack)
     doc = fake.files[next(k for k in fake.files if k.endswith("Compliance and KYC check.docx"))]

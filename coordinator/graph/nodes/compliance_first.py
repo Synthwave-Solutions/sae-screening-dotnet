@@ -56,7 +56,8 @@ def compliance_first(state: dict, deps: Deps) -> dict:
 def xco_decision(state: dict, deps: Deps) -> dict:
     """Resume value: {"decision": "exception" | "not_compliant", "by", "at", "grounds", "channel", "permalink"}."""
     value = interrupt({"type": "xco_decision", "slack": state["compliance"].get("slack"),
-                       "doc_url": state["compliance"].get("doc_url")})
+                       "doc_url": state["compliance"].get("doc_url"),
+                       "allowed": deps.settings.monday_exco_approvers})  # a Monday decision only from the named approvers
     if value.get("decision") not in ("exception", "not_compliant"):
         raise ValueError(f"unknown EXCO decision: {value.get('decision')!r}")
     return {"xco_decision": value["decision"], "xco_detail": value, "events": [f"xco_decision: {value['decision']}"]}

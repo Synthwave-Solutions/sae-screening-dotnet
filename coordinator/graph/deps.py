@@ -23,3 +23,8 @@ class Deps:
     audit: AuditSink = field(default_factory=StdoutSink)
     kyc: KycProvider | None = None  # None: the SearchWorks report route (service.ReportKyc). Tests inject one.
     specialists: dict[str, Callable[[dict], dict]] = field(default_factory=_default_specialists)
+
+    def __post_init__(self) -> None:
+        from coordinator.clients.connectors import signed
+
+        self.connectors = signed(self.connectors)  # every comment carries the agent marker

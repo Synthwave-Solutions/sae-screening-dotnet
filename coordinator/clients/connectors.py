@@ -174,6 +174,9 @@ class FakeConnectors:
     searchworks_reports: dict[str, tuple[str, bytes]] = field(default_factory=dict)  # registration -> report
     web: dict[str, list[dict]] = field(default_factory=dict)  # query keyword -> results (tests)
     web_pages: dict[str, str] = field(default_factory=dict)  # url -> content
+    fail_uploads_containing: str | None = None  # a SharePoint outage for paths containing this text
+    broken_threads: set[str] = field(default_factory=set)  # Slack threads whose replies cannot be read
+    slack_down: bool = False
 
     def get_item(self, item_id):
         return self.items[item_id]
@@ -189,12 +192,19 @@ class FakeConnectors:
         self.links.setdefault(item_id, {})[column] = {"url": url, "text": text}
 
     def create_screening_folder(self, site_name, site_id):
-        path = f"Environmental Screenings/{site_name} {site_id}"
+        from connectors.paths import safe_name
+
+        path = f"Environmental Screenings/{safe_name(f'{site_name} {site_id}'.strip())}"
         return path, f"https://sharepoint.local/{path}"
 
     def upload_file(self, folder_path, filename, content):
-        self.files[f"{folder_path}/{filename}"] = content
-        return f"https://sharepoint.local/{folder_path}/{filename}"
+        from connectors.paths import checked, safe_name
+
+        if self.fail_uploads_containing and self.fail_uploads_containing in f"{folder_path}/{filename}":
+            raise httpx.HTTPError("SharePoint 503")
+        key = f"{checked(folder_path)}/{safe_name(filename)}"
+        self.files[key] = content
+        return f"https://sharepoint.local/{key}"
 
     def read_file(self, folder_path, filename):
         return self.files[f"{folder_path}/{filename}"]
@@ -212,6 +222,8 @@ class FakeConnectors:
         return run_on_geojson(site_geojson, screening_type, self.layers, self.catalogue)
 
     def slack_post_flag(self, text, screening_id):
+        if self.slack_down:
+            raise httpx.HTTPError("slack down")
         ts = f"{1700000000 + len(self.slack)}.000100"
         self.slack.append({"kind": "flag", "ts": ts, "text": text, "screening_id": screening_id})
         self.slack_threads.setdefault(ts, [])
@@ -224,6 +236,8 @@ class FakeConnectors:
         self.slack.append({"kind": "file", "thread_ts": thread_ts, "filename": filename, "size": len(content)})
 
     def slack_replies(self, thread_ts):
+        if thread_ts in self.broken_threads:
+            raise httpx.HTTPError("thread_not_found")
         return list(self.slack_threads.get(thread_ts, []))
 
     def slack_screening_for_thread(self, thread_ts):
@@ -258,3 +272,27 @@ class FakeConnectors:
 
     def list_items(self):
         return [{"id": k, "name": v.get("name", k), "fields": v["fields"]} for k, v in self.items.items()]
+
+
+class SignedConnectors:
+    """Signs every comment the agent posts with the agent marker, so the agent's own comments are never read as
+    answers by the Monday webhook (review finding 1). Everything else passes through."""
+
+    def __init__(self, inner) -> None:
+        self._inner = inner
+
+    @property
+    def inner(self):
+        return self._inner
+
+    def comment(self, item_id, body, mention_user_ids=None):
+        from coordinator.commands import sign
+
+        return self._inner.comment(item_id, sign(body), mention_user_ids)
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def signed(c):
+    return c if isinstance(c, SignedConnectors) else SignedConnectors(c)

@@ -7,7 +7,7 @@ from langgraph.graph import END, START, StateGraph
 from coordinator.audit import audited
 from coordinator.graph import edges
 from coordinator.graph.deps import Deps
-from coordinator.graph.nodes.assign import assign
+from coordinator.graph.nodes.assign import assign, await_assignment, request_assignment
 from coordinator.graph.nodes.compliance_first import (
     close_not_compliant,
     compliance_first,
@@ -32,6 +32,8 @@ def _nodes() -> dict:
         "request_info": request_info,
         "await_info": await_info,
         "assign": assign,
+        "request_assignment": request_assignment,
+        "await_assignment": await_assignment,
         "provision": provision,
         "plan": plan,
         "request_approval": request_approval,
@@ -69,7 +71,9 @@ def build_graph(deps: Deps, checkpointer=None):
     g.add_conditional_edges("intake_check", edges.after_intake, ["request_info", "assign"])
     g.add_edge("request_info", "await_info")
     g.add_edge("await_info", "intake_check")
-    g.add_edge("assign", "provision")
+    g.add_conditional_edges("assign", edges.after_assign, ["provision", "request_assignment"])
+    g.add_edge("request_assignment", "await_assignment")
+    g.add_edge("await_assignment", "assign")
     g.add_edge("provision", "plan")
     g.add_edge("plan", "request_approval")
     g.add_edge("request_approval", "plan_approval")

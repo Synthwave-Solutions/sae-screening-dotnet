@@ -67,7 +67,8 @@ def load_catalogue(path: Path = CATALOGUE_PATH) -> dict:
 def run_model(site: BaseGeometry, screening_type: str, catalogue: dict,
               layers: dict[str, list[tuple[BaseGeometry, dict]]]) -> list[dict]:
     """Run every catalogue layer against the site. Geometries must share one metric CRS."""
-    if site.geom_type not in ("Polygon", "MultiPolygon"):
+    rooftop_point = screening_type == "rooftop" and site.geom_type in ("Point", "MultiPoint")  # session 2
+    if site.geom_type not in ("Polygon", "MultiPolygon") and not rooftop_point:
         raise SiteGeometryError(f"site is a {site.geom_type}; a polygon is required")
 
     findings: list[Finding] = []

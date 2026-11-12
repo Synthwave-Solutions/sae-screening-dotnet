@@ -45,8 +45,10 @@ class Project:
     funder: str = ""
     researched_activities: str = ""  # what online research found the company does (for the exclusion check)
 
-    def as_text(self) -> str:
-        return "\n".join(f"{k.replace('_', ' ')}: {v}" for k, v in asdict(self).items() if v)
+    def as_text(self, include_research: bool = True) -> str:
+        """Researched activities are for the model only: online research never raises a flag by keyword (ADR-47)."""
+        return "\n".join(f"{k.replace('_', ' ')}: {v}" for k, v in asdict(self).items()
+                         if v and (include_research or k != "researched_activities"))
 
 
 @dataclass
@@ -109,6 +111,7 @@ def exclusion_check(entities: list[Entity], rules: dict, annexure: Annexure | No
     annexure = annexure or annexure_mod.fallback(rules)
     source = f"{annexure.name} (version {annexure.version})"
     project_text = project.as_text() if project else ""
+    request_text = project.as_text(include_research=False) if project else ""
     findings: list[Finding] = []
     seen: set[tuple[str, str]] = set()
 
@@ -116,7 +119,7 @@ def exclusion_check(entities: list[Entity], rules: dict, annexure: Annexure | No
         for entity in entities:
             if entity.role not in rules["apply_to"]:
                 continue
-            haystack = f"{entity.name} {entity.activity} {project_text}"
+            haystack = f"{entity.name} {entity.activity} {request_text}"
             for term in crit.keywords:
                 if _matches(haystack, term):
                     findings.append(Finding("exclusion", "flag", entity.name,
@@ -157,6 +160,12 @@ def kyc_needed(fields: dict, rules: dict) -> tuple[bool, str]:
     return True, ""
 
 
+def norm_registration(value: str | None) -> str:
+    """Registration numbers compared by their number groups: "K2020/000001/07", "2020-000001-07" and
+    "2020/000001/7" are the same company."""
+    return "/".join(g.lstrip("0") or "0" for g in re.findall(r"\d+", value or ""))
+
+
 def _is_url(source: str) -> bool:
     return source.startswith(("http://", "https://"))
 
@@ -181,11 +190,17 @@ def kyc_check(entities: list[Entity], rules: dict, providers: list[KycProvider],
                                                 f"{hit.category}: {hit.summary} (online research, supplementary to "
                                                 "SearchWorks)", hit.source, hit.category, hit.source_date))
                         continue
-                else:  # report: the registration number must match
-                    confirmed = (not rules["kyc"]["require_identifier_match"]
-                                 or bool(hit.registration and entity.registration
-                                         and hit.registration.replace(" ", "") == entity.registration.replace(" ", "")))
-                    why = "" if confirmed else ", name match without a matching registration number"
+                else:  # report: a different number means another company; a missing one fails closed (ADR-64)
+                    hit_reg, own_reg = norm_registration(hit.registration), norm_registration(entity.registration)
+                    unknown = not hit_reg or not own_reg
+                    always = hit.category in rules["kyc"]["always_flag"]
+                    required = rules["kyc"]["require_identifier_match"]
+                    confirmed = not required or hit_reg == own_reg or (unknown and always)
+                    if confirmed:
+                        why = ", registration number not in the report: to confirm" if unknown and required else ""
+                    else:
+                        why = (", name match without a registration number" if unknown
+                               else ", name match with a different registration number")
                 weighs = hit.category in flag_cats
                 severity = "flag" if confirmed and weighs else "note"
                 if confirmed and not weighs:
@@ -201,8 +216,18 @@ def _issue(findings: list[Finding]) -> str:
     flags = [f for f in findings if f.severity == "flag"]
     if not flags:
         return ""
-    kinds = sorted({f"{f.kind} ({f.category})" if f.kind == "kyc" else "exclusion" for f in flags})
-    return f"{len(flags)} flag(s): {', '.join(kinds)}. " + flags[0].detail[:240]
+    # ADR-41: categories and counts only; the KYC details stay in the check document
+    parts = []
+    exclusions = list(dict.fromkeys(f.criterion_id for f in flags if f.kind == "exclusion"))
+    if exclusions:
+        parts.append(f"exclusion: Annexure A criterion {', '.join(exclusions)}")
+    kyc: dict[str, int] = {}
+    for f in flags:
+        if f.kind == "kyc":
+            kyc[f.category] = kyc.get(f.category, 0) + 1
+    if kyc:
+        parts.append("KYC: " + ", ".join(f"{k} ({v})" for k, v in kyc.items()))
+    return f"{len(flags)} flag(s), {'; '.join(parts)}. Details in the check document."
 
 
 def _template_reasons(status: str, findings: list[Finding], annexure: Annexure, kyc_ran: bool,

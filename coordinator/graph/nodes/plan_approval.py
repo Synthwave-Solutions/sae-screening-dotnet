@@ -20,6 +20,8 @@ def request_approval(state: dict, deps: Deps) -> dict:
 
 def plan_approval(state: dict, deps: Deps) -> dict:
     """Resume value: {"approved": bool, "feedback": str}."""
-    decision = interrupt({"type": "plan_approval", "plan_doc_url": state["plan_doc_url"]})
+    # only the environmental rep may answer (ADR-66)
+    decision = interrupt({"type": "plan_approval", "plan_doc_url": state["plan_doc_url"],
+                          "allowed": [r for r in (state.get("env_rep"),) if r]})
     return {"plan_approved": bool(decision.get("approved")), "plan_feedback": decision.get("feedback", ""),
             "events": [f"plan_approval: {'approved' if decision.get('approved') else 'changes requested'}"]}

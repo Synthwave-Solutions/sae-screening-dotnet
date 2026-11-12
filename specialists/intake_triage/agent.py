@@ -14,7 +14,7 @@ import yaml
 from pyproj import CRS, Transformer
 from pyproj.aoi import AreaOfInterest
 from pyproj.database import query_utm_crs_info
-from shapely.geometry import MultiPolygon, Point, Polygon, mapping, shape
+from shapely.geometry import MultiPoint, MultiPolygon, Point, Polygon, mapping, shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
@@ -99,11 +99,19 @@ def check(fields: dict, site_file: tuple[str, bytes] | None, req: dict | None = 
         return out
     try:
         geom = parse_site(site_file[1], site_file[0])
-    except (ValueError, TypeError, AttributeError, KeyError, StopIteration, ET.ParseError, zipfile.BadZipFile) as exc:
-        # an unreadable file is a request problem for the rep, not a crash
-        missing.append(f"spatial_data ({exc})")
+    except Exception as exc:  # noqa: BLE001  any unreadable file is missing information for the rep, never a crash
+        missing.append(f"spatial_data (the file could not be read: {str(exc).splitlines()[0] if str(exc) else type(exc).__name__})")
         return out
     g = req["geometry"]
+    if stype == "rooftop" and g.get("rooftop_accepts_point", True) and isinstance(geom, (Point, MultiPoint)):
+        # session 2: a point is fine for a rooftop
+        out.update(site_geojson=mapping(geom), crs=utm_crs(geom).to_string())
+        return out
+    if isinstance(geom, (Polygon, MultiPolygon)) and not geom.is_valid:
+        from shapely.validation import explain_validity
+
+        missing.append(f"spatial_data (the site polygon is not valid: {explain_validity(geom)})")
+        return out
     if not isinstance(geom, (Polygon, MultiPolygon)):
         if g["require_polygon"]:
             missing.append("spatial_data (a polygon of the site, not a point)")

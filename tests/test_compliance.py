@@ -16,10 +16,18 @@ def test_sub_category_match_flags_with_list_version():
     assert f["kind"] == "exclusion" and "brewery" in f["detail"] and "version" in f["source"]
 
 
-def test_name_match_without_registration_is_a_note_not_a_flag():
-    out = run([Entity("client", "Acme Solar", "2020/2/07")], Hits(KycHit("Acme Solar", "sanctions", "SW p.1")))
+def test_a_different_registration_number_is_another_company_so_a_note():
+    out = run([Entity("client", "Acme Solar", "2020/2/07")],
+              Hits(KycHit("Acme Solar", "sanctions", "SW p.1", registration="2019/9/07")))
     assert out["status"] == "clear"
     assert out["findings"][0]["severity"] == "note"
+
+
+def test_a_sanctions_hit_without_a_registration_number_fails_closed():  # review finding 7, ADR-64
+    out = run([Entity("client", "Acme Solar", "2020/2/07")], Hits(KycHit("Acme Solar", "sanctions", "SW p.1")))
+    assert out["status"] == "flag" and "to confirm" in out["findings"][0]["detail"]
+    legal = run([Entity("client", "Acme Solar", "2020/2/07")], Hits(KycHit("Acme Solar", "legal", "SW p.2")))
+    assert legal["findings"][0]["severity"] == "note"
 
 
 def test_confirmed_kyc_hit_flags():

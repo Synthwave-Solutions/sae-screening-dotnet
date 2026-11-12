@@ -4,6 +4,7 @@ the monitoring job, so both run exactly the same check.
 """
 import logging
 import posixpath
+import re
 
 from coordinator import llm
 from specialists.compliance import agent, annexure, document
@@ -74,15 +75,19 @@ class ReportKyc:
     connectors service, saved into the folder so the evidence stays with the screening.
     """
 
-    def __init__(self, connectors, folder: str, entities: list[agent.Entity], parse=None) -> None:
+    def __init__(self, connectors, folder: str, entities: list[agent.Entity], parse=None, fresh: bool = False) -> None:
         self._c, self._folder, self._entities, self._parse = connectors, folder, entities, parse
         self._hits: list[KycHit] | None = None
         self.sources: list[str] = []
+        self.fresh = fresh  # monitoring: ask SearchWorks again instead of reusing the report in the folder
 
     def _load(self) -> list[KycHit]:
-        names = [n for n in self._c.list_files(self._folder) if n.lower().endswith(".pdf")]
-        reports = [(n, self._c.read_file(self._folder, n)) for n in names if "searchworks" in n.lower()] or \
-                  [(n, self._c.read_file(self._folder, n)) for n in names]
+        reports = []
+        if not self.fresh:
+            names = [n for n in self._c.list_files(self._folder)
+                     if n.lower().endswith((".pdf", ".json", ".txt")) and n != document.FILENAME]
+            chosen = [n for n in names if "searchworks" in n.lower()] or [n for n in names if n.lower().endswith(".pdf")]
+            reports = [(n, self._c.read_file(self._folder, n)) for n in chosen]
         if not reports:  # the SearchWorks API, once configured: the KYC report and the compliance screening
             for e in self._entities:
                 for got in (self._c.searchworks_report(e.name, e.registration),
@@ -94,10 +99,30 @@ class ReportKyc:
         return [h for name, content in reports for h in read_report(content, name, self._entities, self._parse)]
 
     def check(self, entity: agent.Entity) -> list[KycHit]:
+        """Names compare without legal suffixes and punctuation; a hit that matches no entity (a director, a
+        differently written name) is never dropped: it goes to the client so it reaches a person (review finding 7)."""
         if self._hits is None:
             self._hits = self._load()
-        key = entity.name.strip().lower()
-        return [h for h in self._hits if h.entity_name.strip().lower() in (key, "") or key in h.entity_name.lower()]
+        key = norm_name(entity.name)
+
+        def mine(h, k):
+            n = norm_name(h.entity_name)
+            return not n or n == k or k in n or n in k
+
+        out = [h for h in self._hits if mine(h, key)]
+        if entity.role == "client":
+            for h in self._hits:
+                if not any(mine(h, norm_name(e.name)) for e in self._entities):
+                    out.append(KycHit(h.entity_name, h.category, h.source, h.registration,
+                                      f"{h.summary} (named in the report: {h.entity_name}; not matched to the client by name)".strip(),
+                                      h.source_date))
+        return out
+
+
+def norm_name(name: str | None) -> str:
+    s = re.sub(r"[^a-z0-9 ]", " ", (name or "").lower())
+    s = re.sub(r"\b(pty|ltd|limited|proprietary|inc|incorporated|cc|npc|soc|holdings)\b", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def research_activities(research_fn, entity, annex, rules, project) -> str:
@@ -114,15 +139,17 @@ def research_activities(research_fn, entity, annex, rules, project) -> str:
     return text + ("\nSources: " + ", ".join(s["url"] for s in sources[:10]) if sources else "")
 
 
-def run_check(connectors, settings, fields: dict, folder_path: str, extra_kyc=None) -> tuple[dict, str]:
-    """Run both checks and save the document. Returns (full result, document url)."""
+def run_check(connectors, settings, fields: dict, folder_path: str, extra_kyc=None, filename: str | None = None,
+              fresh_searchworks: bool = False) -> tuple[dict, str]:
+    """Run both checks and save the document. Returns (full result, document url). Monitoring passes a dated file
+    name (the screening's record and its EXCO decision stay intact) and asks SearchWorks again."""
     rules = agent.load_rules()
     parse, write, research_fn = _model(connectors, settings)
     entities = agent.entities_from_fields(fields)
     if any(e.private_individual for e in entities):
         research_fn = None  # POPIA: a private individual is not researched online (ADR-40)
     folder = f"{folder_path}/{document.FOLDER}"
-    kyc = extra_kyc or ReportKyc(connectors, folder, entities, parse)
+    kyc = extra_kyc or ReportKyc(connectors, folder, entities, parse, fresh=fresh_searchworks)
     research = None
     if research_fn and settings.web_research_enabled and rules["kyc"]["online_research"]["enabled"]:
         research = OnlineResearch(research_fn, rules)
@@ -132,5 +159,5 @@ def run_check(connectors, settings, fields: dict, folder_path: str, extra_kyc=No
         project.researched_activities = research_activities(research_fn, entities[0], annex, rules, project)
     result = agent.run(entities, kyc, rules, project=project, annexure=annex, research=research,
                        fields=fields, parse=parse, write=write)
-    url = connectors.upload_file(folder, document.FILENAME, document.build(result, fields))
+    url = connectors.upload_file(folder, filename or document.FILENAME, document.build(result, fields))
     return result, url

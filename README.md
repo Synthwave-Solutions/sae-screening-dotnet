@@ -14,6 +14,18 @@ Monday runs through the OAuth app; the model provider can fall back to Azure Ope
 APIs but not yet run against the client tenant: the prerequisites gate that. What is left is configuration:
 see [`docs/setup.md`](docs/setup.md).
 
+## This branch vs main (C#)
+
+SAE's team works in C#, so the version SAE maintains is the C# repository's `main` branch (ADR-59): .NET 10,
+Microsoft Agent Framework, NetTopologySuite, Cosmos DB. This repository (and the `python` branch of
+`sae-screening-dotnet`) is the Python reference: LangGraph, PyQGIS, Postgres checkpoints. Both carry the same
+design and the same quality round of 12 November 2026 (negation-aware replies, the `[Screening agent]` marker,
+who may answer, the assignment wait, fail-closed webhooks, retry after a failure, the compliance and privacy
+fixes). New behaviour lands on main first; the requirements and their tests are in
+[`docs/requirements.md`](docs/requirements.md), [`docs/traceability.md`](docs/traceability.md) and
+[`docs/testing.md`](docs/testing.md); running it is in [`docs/operations.md`](docs/operations.md) and the EXCO
+side in [`docs/exco-guide.md`](docs/exco-guide.md).
+
 ## How this repository relates to Geoff's
 
 Geoff has his own repository (in Solar Africa's environment) that deploys to the container app, with

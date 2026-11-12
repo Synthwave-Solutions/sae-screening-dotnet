@@ -5,6 +5,10 @@ def after_intake(state: dict) -> str:
     return "request_info" if state.get("missing") else "assign"
 
 
+def after_assign(state: dict) -> str:
+    return "provision" if state.get("env_rep") else "request_assignment"
+
+
 def after_plan_approval(state: dict) -> str:
     return "compliance_first" if state.get("plan_approved") else "plan"
 
