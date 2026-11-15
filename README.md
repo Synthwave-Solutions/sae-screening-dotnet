@@ -3,7 +3,7 @@
 The Screening Coordinator and its specialists for Solar Africa Energy's environmental team, built with Pétanque
 NXT. C# on .NET 10 with Microsoft Agent Framework, so Solar Africa's own team can maintain it (ADR-59).
 
-Design: the technical plan v1.2 (sessions 2 and 3), the live design board, and the decision log in
+Design: the technical plan v1.4 (sessions 2 and 3, updated for C#), the live design board, and the decision log in
 [`docs/adr`](docs/adr/README.md). The Python repository `sae-screening` is the design reference this was ported from.
 
 **Status (12 November 2026, after the quality check):** the whole flow runs end to end in memory and is tested
@@ -14,6 +14,8 @@ Spatial Analysis, DFFE, the fact-check, the report and delivery, plus the webhoo
 and the SearchWorks alerts. Monday, SharePoint, Slack, SearchWorks, Tavily, Foundry and Cosmos are written against
 the real APIs but not yet run against Solar Africa's tenant: the prerequisites gate that. What is left is
 configuration (see [`docs/setup.md`](docs/setup.md)).
+
+**Start here:** [`docs/build-notes.md`](docs/build-notes.md), the points to watch when you build this in your own repository.
 
 ## Quick start
 
