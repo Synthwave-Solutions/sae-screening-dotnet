@@ -1,5 +1,17 @@
 # SAE Environmental Screening Agent (C#)
 
+## Start here for DFFE
+
+The DFFE integration screens a South African site polygon against the government’s environmental sensitivity layers. The **dffe-v1.5** release contains the C# client, command-line tool and technical plan. For reproducible builds, use that tag in the commands below.
+
+| Task | Guide |
+| --- | --- |
+| Screen a site and inspect its ratings | [Run the DFFE tool](docs/dffe-integration.md#run-the-tool) |
+| Use the client inside your own .NET application | [Install the library and run a screening](docs/dffe-integration.md#install-the-library) |
+| Deploy the CLI or the full screening API | [Deployment and verification](docs/dffe-deployment.md) |
+| Download the source, NuGet package or technical plan | [DFFE v1.5 release](https://github.com/Synthwave-Solutions/sae-screening-dotnet/releases/tag/dffe-v1.5) |
+
+
 The Screening Coordinator and its specialists for Solar Africa Energy's environmental team, built with Pétanque
 NXT. C# on .NET 10 with Microsoft Agent Framework, so Solar Africa's own team can maintain it (ADR-59).
 
