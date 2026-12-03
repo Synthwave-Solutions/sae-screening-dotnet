@@ -79,7 +79,8 @@ public sealed record SpatialResult(string Status, string CatalogueVersion, IRead
 
 public sealed record DffeResult(string Status, IReadOnlyDictionary<string, string> Ratings,
                                 IReadOnlyList<string> SpecialistAssessments, IReadOnlyList<DffeDifference> Differences,
-                                string Source = "");
+                                string Source = "", IReadOnlyList<string>? Emfs = null,
+                                IReadOnlyDictionary<string, IReadOnlyList<string>>? Features = null);
 
 public sealed record DffeDifference(string Theme, string DffeRating, IReadOnlyList<string> GisLayers);
 

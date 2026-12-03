@@ -3,7 +3,7 @@
 The Screening Coordinator and its specialists for Solar Africa Energy's environmental team, built with Pétanque
 NXT. C# on .NET 10 with Microsoft Agent Framework, so Solar Africa's own team can maintain it (ADR-59).
 
-Design: the technical plan v1.4 (sessions 2 and 3, updated for C#), the live design board, and the decision log in
+Design: the technical plan v1.5 (sessions 2 to 4, C#, the DFFE backend), the live design board, and the decision log in
 [`docs/adr`](docs/adr/README.md). The Python repository `sae-screening` is the design reference this was ported from.
 
 **Status (12 November 2026, after the quality check):** the whole flow runs end to end in memory and is tested
@@ -34,8 +34,10 @@ dotnet run --project tools/Sae.Screening.BoardSetup            # dry run of the 
 | `src/Sae.Screening.Workflow` | The Coordinator as a Microsoft Agent Framework workflow: one executor per step, request ports for the three human waits, checkpoints (files or Cosmos DB), the runner that starts and resumes screenings |
 | `src/Sae.Screening.Compliance` | Compliance & KYC: Annexure A, SearchWorks, supplementary research with tools, the verdict, the check document, the EXCO message |
 | `src/Sae.Screening.Spatial` | Intake & Triage (KML, KMZ, shapefile), Spatial Analysis (NetTopologySuite, province, buffers, attribute risk), the findings document, DFFE Interpreter, Fact-Checker, Report Composer |
+| `src/Sae.Screening.Dffe` | Client for the DFFE screening tool backend (public ArcGIS services): rating per theme for a site, EMFs, development zones, data version, layer extract and export. Packable as NuGet `Sae.Screening.Dffe`. See `docs/dffe-backend.md` |
 | `src/Sae.Screening.Connectors` | The real clients: Monday (GraphQL and OAuth), SharePoint (Graph), Slack, SearchWorks, Tavily, Key Vault, the model factory (Foundry Claude or Azure OpenAI) |
 | `src/Sae.Screening.Api` | ASP.NET Core: the Monday and Slack webhooks, Monday OAuth, the jobs, the screening status |
+| `tools/Sae.Screening.DffeCli` | `dffe`: screen a site, list EMFs, check the data version, extract or export layers from the command line |
 | `tools/Sae.Screening.BoardSetup` | Creates the Monday board from `resources/board/board.yaml` |
 | `resources/` | Owned by the team, copied next to the binaries: compliance rules and prompts, the layer catalogue and Appendix B triggers, intake requirements, the DFFE theme map, the board, the SearchWorks searches, the Slack app manifest |
 | `tests/` | One test project per area plus the end-to-end workflow and API tests |

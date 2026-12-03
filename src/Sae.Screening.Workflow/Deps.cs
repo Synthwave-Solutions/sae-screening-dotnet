@@ -7,8 +7,11 @@ using Sae.Screening.Spatial;
 namespace Sae.Screening.Workflow;
 
 /// <summary>Everything the steps need from the outside world, injected once when the workflow is built.</summary>
-public sealed class Deps(Connectors connectors, ScreeningOptions options, ILlm llm, ILayerSource? layers = null, IAuditSink? audit = null)
+public sealed class Deps(Connectors connectors, ScreeningOptions options, ILlm llm, ILayerSource? layers = null, IAuditSink? audit = null,
+                         Sae.Screening.Dffe.DffeClient? dffe = null)
 {
+    /// <summary>The DFFE backend client; null keeps the PDF-only route (the report in 03 DFFE).</summary>
+    public Sae.Screening.Dffe.DffeClient? Dffe { get; } = dffe;
     public Connectors C { get; } = SignedMonday.Wrap(connectors); // every comment carries the agent marker
     public ScreeningOptions Options { get; } = options;
     public ILlm Llm { get; } = llm;

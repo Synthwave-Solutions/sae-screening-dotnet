@@ -37,8 +37,12 @@ builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<ScreeningOpti
 if (cfg["Screening:LayersLocalPath"] is { Length: > 0 } layersPath)
     builder.Services.AddSingleton<ILayerSource>(new ShapefileLayerSource(layersPath));
 builder.Services.AddSingleton<IAuditSink, ConsoleAudit>();
+// The DFFE screening tool backend (public ArcGIS services). Off: the DFFE step reads the PDF in 03 DFFE only.
+if (cfg.GetValue("Screening:DffeBackendEnabled", true))
+    builder.Services.AddSingleton(new Sae.Screening.Dffe.DffeClient(new HttpClient { Timeout = TimeSpan.FromMinutes(3) }));
 builder.Services.AddSingleton(sp => new Deps(sp.GetRequiredService<Connectors>(), sp.GetRequiredService<ScreeningOptions>(),
-    sp.GetRequiredService<ILlm>(), sp.GetService<ILayerSource>(), sp.GetRequiredService<IAuditSink>()));
+    sp.GetRequiredService<ILlm>(), sp.GetService<ILayerSource>(), sp.GetRequiredService<IAuditSink>(),
+    sp.GetService<Sae.Screening.Dffe.DffeClient>()));
 builder.Services.AddSingleton(sp => sp.GetRequiredService<Deps>().Compliance);
 
 // Checkpoints and the screening index: Cosmos DB in Azure, files locally.

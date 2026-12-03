@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Sae.Screening.Core\Sae.Screening.Core.csproj" />
+    <ProjectReference Include="..\Sae.Screening.Dffe\Sae.Screening.Dffe.csproj" />
   </ItemGroup>
 
   <ItemGroup>

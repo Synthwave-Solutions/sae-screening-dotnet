@@ -34,7 +34,22 @@ public sealed class Delegate(Deps d) : StepExecutor<Step, Step>("delegate", d)
                 var dir = $"{s.FolderPath}/03 DFFE";
                 var pdfName = (await D.C.SharePoint.ListAsync(dir, ct)).FirstOrDefault(n => n.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase));
                 var pdf = pdfName is null ? null : await D.C.SharePoint.ReadAsync(dir, pdfName, ct);
-                s.Dffe = DffeInterpreter.Run(pdf, spatial);
+                s.Dffe = null;
+                var wkt = (s.SiteWkt ?? "").TrimStart();
+                if (D.Dffe is not null && (wkt.StartsWith("POLYGON", StringComparison.OrdinalIgnoreCase)
+                                           || wkt.StartsWith("MULTIPOLYGON", StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        var live = await D.Dffe.ScreenAsync(Sae.Screening.Dffe.GeoPolygon.FromWkt(s.SiteWkt!), "Solar PV", ct);
+                        s.Dffe = DffeInterpreter.FromBackend(live, pdf, spatial);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        s.Log($"dffe: backend unavailable ({e.GetType().Name}), falling back to the PDF");
+                    }
+                }
+                s.Dffe ??= DffeInterpreter.Run(pdf, spatial);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

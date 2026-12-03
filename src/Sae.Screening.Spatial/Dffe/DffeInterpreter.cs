@@ -40,6 +40,21 @@ public static partial class DffeInterpreter
         return new DffeResult("done", ratings, assessments, diffs, Source);
     }
 
+    /// <summary>
+    /// From the DFFE backend (session 4, DF-D05): the per-theme ratings come straight from the DFFE layers, the EMFs
+    /// from the EMF layer. The specialist assessments still come from the PDF report when it is in 03 DFFE.
+    /// </summary>
+    public static DffeResult FromBackend(Sae.Screening.Dffe.DffeScreening live, byte[]? pdf, SpatialResult? spatial)
+    {
+        var ratings = live.Themes.ToDictionary(t => t.Theme, t => t.Rating);
+        var features = live.Themes.ToDictionary(t => t.Theme, t => (IReadOnlyList<string>)t.Features);
+        var assessments = pdf is null ? [] : Parse(ExtractText(pdf)).Assessments;
+        var diffs = spatial is { Status: "done" } ? Differences(ratings, spatial.Findings, LayerCatalogue.Load()) : [];
+        var status = live.Themes.Count == 0 ? "error" : live.Errors.Count > 0 ? "partial" : "done";
+        return new DffeResult(status, ratings, assessments, diffs, live.Source,
+            live.Emfs.Select(e => $"{e.Name} | {e.DocumentUrl}").ToList(), features);
+    }
+
     public static string ExtractText(byte[] pdf)
     {
         using var doc = PdfDocument.Open(pdf);

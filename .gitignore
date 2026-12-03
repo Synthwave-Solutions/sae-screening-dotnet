@@ -5,3 +5,4 @@ checkpoints/
 .vs/
 TestResults/
 .monday-token.json
+artifacts/

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <PackageId>Sae.Screening.Dffe</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Petanque NXT</Authors>
+    <Description>Client for the DFFE National Web-based Environmental Screening Tool backend (public ArcGIS Enterprise services): sensitivity per theme for a site, EMF hits, layer version, per-site layer extract and full layer export.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>

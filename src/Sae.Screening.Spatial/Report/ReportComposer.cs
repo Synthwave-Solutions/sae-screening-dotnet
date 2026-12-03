@@ -69,9 +69,18 @@ public static class ReportComposer
         else if (df is null) d.Paragraph("Not run.");
         else
         {
-            d.Paragraph($"Status: {df.Status}.");
-            if (df.Ratings.Count > 0) d.Table(["Theme", "DFFE sensitivity"], df.Ratings.Select(kv => (IReadOnlyList<string?>)[kv.Key, kv.Value]));
+            d.Paragraph($"Status: {df.Status}." + (df.Source.Length > 0 ? $" Source: {df.Source}." : ""));
+            if (df.Ratings.Count > 0 && df.Features is { } feats)
+                d.Table(["Theme", "DFFE sensitivity", "Why (DFFE features)"], df.Ratings.Select(kv => (IReadOnlyList<string?>)[kv.Key, kv.Value,
+                    string.Join("; ", feats.TryGetValue(kv.Key, out var f) ? f.Take(5) : [])]));
+            else if (df.Ratings.Count > 0)
+                d.Table(["Theme", "DFFE sensitivity"], df.Ratings.Select(kv => (IReadOnlyList<string?>)[kv.Key, kv.Value]));
             foreach (var a in df.SpecialistAssessments) d.Bullet(a);
+            if (df.Emfs is { Count: > 0 } emfs)
+            {
+                d.Paragraph("Environmental Management Frameworks the site falls in (check the zoning in each EMF):");
+                foreach (var e in emfs) d.Bullet(e);
+            }
         }
 
         d.Heading(Sections[5]);
